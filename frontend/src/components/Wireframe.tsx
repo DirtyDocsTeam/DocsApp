@@ -7,8 +7,10 @@ export function Button({ variant = "neutral", className = "", ...props }: Button
   return <button type="button" {...props} className={`wf-button wf-${variant} ${className}`} />;
 }
 
-export function ActionLink({ href, children, variant = "text", current }: { href: string; children: ReactNode; variant?: ButtonVariant; current?: boolean }) {
-  return <Link className={`wf-button wf-${variant}`} href={href} aria-current={current ? "page" : undefined}>{children}</Link>;
+export function ActionLink({ href, children, variant = "text", current, className = "" }: {
+  href: string; children: ReactNode; variant?: ButtonVariant; current?: boolean; className?: string;
+}) {
+  return <Link className={`wf-button wf-${variant} ${className}`} href={href} aria-current={current ? "page" : undefined}>{children}</Link>;
 }
 
 export function InputField({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
@@ -23,11 +25,11 @@ export function CheckboxField({ label, ...props }: InputHTMLAttributes<HTMLInput
   return <label className="wf-checkbox"><input {...props} type="checkbox" />{label}</label>;
 }
 
-export function Screen({ title, subtitle, children, back, action, note }: {
-  title: string; subtitle?: string; children: ReactNode; back?: ReactNode; action?: ReactNode; note?: ReactNode;
+export function Screen({ title, subtitle, children, back, action, note, className = "" }: {
+  title: string; subtitle?: string; children: ReactNode; back?: ReactNode; action?: ReactNode; note?: ReactNode; className?: string;
 }) {
   return (
-    <div className="wf-screen">
+    <div className={`wf-screen ${className}`}>
       <div className="wf-heading">
         <h1>{title}</h1>
         {subtitle ? <p>{subtitle}</p> : null}

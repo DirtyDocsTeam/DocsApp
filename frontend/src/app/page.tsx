@@ -1,5 +1,6 @@
-import { ConversionStart } from "@/features/workspace/ConversionStart";
+import { DocumentDashboard } from "@/features/workspace/DocumentDashboard";
+import "./dashboard.css";
 
 export default function Home() {
-  return <ConversionStart />;
+  return <DocumentDashboard />;
 }

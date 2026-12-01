@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { useDemoIdentity } from "@/features/demo/DemoProvider";
+import { AppIcon } from "./AppIcon";
 import { ActionLink } from "./Wireframe";
 
 const sections = [
-  { href: "/", label: "Создать документ", prefixes: ["/create", "/editor", "/jobs/"] },
+  { href: "/", label: "Обзор", prefixes: ["/create/", "/editor"] },
+  { href: "/jobs", label: "Документы", prefixes: ["/jobs/"] },
   { href: "/themes", label: "Стили", prefixes: ["/styles", "/collections"] },
   { href: "/templates", label: "Шаблоны", prefixes: ["/templates/"] },
   { href: "/check", label: "Проверка", prefixes: ["/check/"] },
@@ -14,26 +17,35 @@ const sections = [
 
 function NavigationLinks({ pathname }: { pathname?: string }) {
   const { signedIn } = useDemoIdentity();
-  const service = pathname?.startsWith("/service");
-  const account = signedIn || pathname === "/jobs" || pathname?.startsWith("/account") || pathname?.startsWith("/privacy") || service;
+  const accountPage = pathname === "/account" || pathname?.startsWith("/privacy");
   return (
     <>
       <nav className="wf-nav" aria-label="Основное меню">
         {sections.map(({ href, label, prefixes }) => (
           <ActionLink key={href} href={href} variant="tab" current={pathname === href || prefixes.some((prefix) => pathname?.startsWith(prefix))}>{label}</ActionLink>
         ))}
+      </nav>
+      <div className="wf-right">
+        <ActionLink href="/#convert" variant="primary" className="wf-new-document">
+          <AppIcon name="plus" size={17} /><span>Новый документ</span>
+        </ActionLink>
+        <Link href="/help" className="wf-icon-link" aria-label="Помощь" title="Помощь" aria-current={pathname?.startsWith("/help") ? "page" : undefined}>
+          <AppIcon name="help" size={19} />
+        </Link>
         <details className="wf-menu" key={pathname}>
-          <summary className="wf-button wf-tab" aria-current={service ? "page" : undefined}>{service ? "Сервис" : "Ещё"}</summary>
+          <summary className="wf-icon-link" aria-label="Другие разделы" title="Другие разделы">
+            <AppIcon name="more" size={20} />
+          </summary>
           <div>
             <ActionLink href="/reverse">Преобразовать в Markdown</ActionLink>
-            <ActionLink href="/jobs">Мои документы</ActionLink>
             <ActionLink href="/service">Состояние сервиса</ActionLink>
           </div>
         </details>
-      </nav>
-      <div className="wf-right">
-        <ActionLink href="/help" variant="tab" current={pathname === "/help"}>Помощь</ActionLink>
-        <ActionLink href={account ? "/jobs" : "/login"} variant="neutral">{account ? "Аккаунт" : "Войти"}</ActionLink>
+        <Link href={signedIn || accountPage ? "/account" : "/login"} className="wf-icon-link wf-profile"
+          aria-label={signedIn || accountPage ? "Аккаунт" : "Войти"} title={signedIn || accountPage ? "Аккаунт" : "Войти"}
+          aria-current={accountPage || pathname === "/login" ? "page" : undefined}>
+          <AppIcon name="user" size={19} />
+        </Link>
       </div>
     </>
   );

@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AppIcon } from "@/components/AppIcon";
 import { ActionLink, Button, CheckboxField, Panel, Screen, SelectField } from "@/components/Wireframe";
 import { useDemoJobs, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
 import { DocumentPreview } from "./DocumentPreview";
@@ -51,11 +52,13 @@ export function ConversionPreview() {
     <Screen title="Предпросмотр" subtitle={`${draft.sourceName} · ${theme.name}${theme.version ? `, ${theme.version}` : ""} · ${totalPages} стр.`}
       back={<ActionLink href="/create/settings">К настройкам</ActionLink>} note="Панели можно свернуть"
       action={<Button variant="primary" onClick={submit} disabled={submitting || !formats.length || !draft.source.trim()}>Создать документы</Button>}>
-      <div className="wf-preview-grid" style={{ gridTemplateColumns: `${structure ? "minmax(168px, 220fr)" : "48px"} minmax(0, 792fr) ${formatting ? "minmax(240px, 300fr)" : "48px"}` }}>
+      <div className="wf-preview-grid" style={{ gridTemplateColumns: `${structure ? "minmax(168px, 220fr)" : "52px"} minmax(0, 792fr) ${formatting ? "minmax(240px, 300fr)" : "52px"}` }}>
         <Panel className={structure ? "wf-preview-side" : "wf-preview-collapsed"}>
           <div className="wf-row">
             {structure ? <h3>Структура</h3> : null}
-            <Button variant="text" aria-label={structure ? "Свернуть структуру" : "Развернуть структуру"} aria-expanded={structure} onClick={() => setStructure((open) => !open)}>{structure ? "‹" : "›"}</Button>
+            <Button className="wf-icon-button" aria-label={structure ? "Свернуть структуру" : "Развернуть структуру"} aria-expanded={structure} onClick={() => setStructure((open) => !open)}>
+              <AppIcon name="chevron" size={16} className={structure ? "wf-chevron-back" : undefined} />
+            </Button>
           </div>
           {structure ? <>
             <ul className="wf-structure">{headings.map(({ line, text, level }, index) => (
@@ -68,25 +71,27 @@ export function ConversionPreview() {
         </Panel>
         <Panel className="wf-preview-canvas">
           <div className="wf-row">
-            <span>{formats.includes("PDF") ? "PDF" : "DOCX"} <small>　 Масштаб: по ширине</small></span>
+            <span className="wf-preview-format">{formats.includes("PDF") ? "PDF" : "DOCX"}</span>
             <div className="wf-zoom">
-              <Button variant="text" aria-label="Уменьшить масштаб" disabled={zoom <= 70} onClick={() => setZoom((value) => value - 10)}>−</Button>{zoom}%
-              <Button variant="text" aria-label="Увеличить масштаб" disabled={zoom >= 130} onClick={() => setZoom((value) => value + 10)}>+</Button>
+              <Button className="wf-icon-button" aria-label="Уменьшить масштаб" disabled={zoom <= 70} onClick={() => setZoom((value) => value - 10)}><AppIcon name="minus" size={16} /></Button>{zoom}%
+              <Button className="wf-icon-button" aria-label="Увеличить масштаб" disabled={zoom >= 130} onClick={() => setZoom((value) => value + 10)}><AppIcon name="plus" size={16} /></Button>
             </div>
           </div>
           <div className="wf-paper" style={{ width: `min(100%, ${460 * zoom / 100}px)`, "--paper-font": font, "--paper-size": `${Number(size) * zoom / 100}px`, "--paper-spacing": spacing } as React.CSSProperties}>
             <DocumentPreview source={sectionSource} theme={theme} />
           </div>
           <div className="wf-footer-end">
-            <Button variant="text" aria-label="Предыдущая страница" disabled={currentPage <= 1} onClick={() => goToPage(sectionIndex - 1)}>‹</Button>
+            <Button className="wf-icon-button" aria-label="Предыдущая страница" disabled={currentPage <= 1} onClick={() => goToPage(sectionIndex - 1)}><AppIcon name="chevron" size={16} className="wf-chevron-back" /></Button>
             <small>Страница {currentPage} из {totalPages}</small>
-            <Button variant="text" aria-label="Следующая страница" disabled={currentPage >= totalPages} onClick={() => goToPage(sectionIndex + 1)}>›</Button>
+            <Button className="wf-icon-button" aria-label="Следующая страница" disabled={currentPage >= totalPages} onClick={() => goToPage(sectionIndex + 1)}><AppIcon name="chevron" size={16} /></Button>
           </div>
         </Panel>
         <Panel className={formatting ? "wf-preview-side" : "wf-preview-collapsed"}>
           <div className="wf-row">
             {formatting ? <h3>Оформление</h3> : null}
-            <Button variant="text" aria-label={formatting ? "Свернуть оформление" : "Развернуть оформление"} aria-expanded={formatting} onClick={() => setFormatting((open) => !open)}>{formatting ? "›" : "‹"}</Button>
+            <Button className="wf-icon-button" aria-label={formatting ? "Свернуть оформление" : "Развернуть оформление"} aria-expanded={formatting} onClick={() => setFormatting((open) => !open)}>
+              <AppIcon name="chevron" size={16} className={formatting ? undefined : "wf-chevron-back"} />
+            </Button>
           </div>
           {formatting ? <>
             <SelectField label="Стиль" value={theme.id} onChange={(event) => {

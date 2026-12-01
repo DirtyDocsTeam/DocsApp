@@ -22,7 +22,7 @@ export function Authentication({ mode }: { mode: "login" | "register" | "recover
   }
 
   return (
-    <Screen title={title} subtitle={subtitle} back={!confirm ? <ActionLink href={mode === "login" ? "/" : "/login"}>{mode === "login" ? "Продолжить без входа" : "Назад ко входу"}</ActionLink> : undefined}>
+    <Screen className="wf-auth-screen" title={title} subtitle={subtitle} back={!confirm ? <ActionLink href={mode === "login" ? "/" : "/login"}>{mode === "login" ? "Продолжить без входа" : "Назад ко входу"}</ActionLink> : undefined}>
       {confirm ? (
         <Panel title="Письмо отправлено" className="wf-center">
           <p>Так выглядит подтверждение адреса после регистрации.</p>
