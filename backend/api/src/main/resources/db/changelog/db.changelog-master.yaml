@@ -11,3 +11,6 @@ databaseChangeLog:
   - include:
       file: db/changelog/004-jobs-media-lifecycle.sql
       relativeToChangelogFile: false
+  - include:
+      file: db/changelog/005-worker-delivery-lease.sql
+      relativeToChangelogFile: false

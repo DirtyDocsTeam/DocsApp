@@ -8,6 +8,7 @@ import ru.dirtydocs.api.generated.jooq.tables.references.JOB_MEDIA
 import ru.dirtydocs.api.generated.jooq.tables.references.JOB_REQUEST
 import ru.dirtydocs.api.generated.jooq.tables.references.MEDIA
 import ru.dirtydocs.api.jobs.requests.JobStatus
+import ru.dirtydocs.api.jobs.worker.JobExecutionService
 import ru.dirtydocs.api.subscriptions.DomainEventPublisher
 import ru.dirtydocs.api.subscriptions.JobStatusChange
 import java.time.Duration
@@ -19,6 +20,7 @@ class MediaReceiptService(
     private val dsl: DSLContext,
     private val leases: MediaLeaseService,
     private val events: DomainEventPublisher,
+    private val execution: JobExecutionService,
 ) {
     fun confirmReceipt(
         userId: Long,
@@ -116,6 +118,7 @@ class MediaReceiptService(
                         ),
                     )
                 }
+            execution.dispatch()
         }
     }
 
