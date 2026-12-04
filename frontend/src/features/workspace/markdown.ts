@@ -60,7 +60,7 @@ export type PreviewBlock =
   | { type: "list"; ordered: boolean; items: string[]; line: number }
   | { type: "quote" | "paragraph" | "code"; text: string; line: number };
 
-const previewLimit = 18_000;
+export const previewLimit = 18_000;
 const listItem = /^\s*([-+*]|\d+[.)])[ \t]+(.+)/;
 
 export function readPreview(source: string): { blocks: PreviewBlock[]; truncated: boolean } {

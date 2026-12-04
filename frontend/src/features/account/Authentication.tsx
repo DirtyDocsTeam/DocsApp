@@ -22,9 +22,9 @@ export function Authentication({ mode }: { mode: "login" | "register" | "recover
   }
 
   return (
-    <Screen className="wf-auth-screen" title={title} subtitle={subtitle} back={!confirm ? <ActionLink href={mode === "login" ? "/" : "/login"}>{mode === "login" ? "Продолжить без входа" : "Назад ко входу"}</ActionLink> : undefined}>
+    <Screen title={title} subtitle={subtitle} back={!confirm ? <ActionLink href={mode === "login" ? "/" : "/login"}>{mode === "login" ? "Продолжить без входа" : "Назад ко входу"}</ActionLink> : undefined}>
       {confirm ? (
-        <Panel title="Письмо отправлено" className="wf-center">
+        <Panel title="Письмо отправлено" className="wf-narrow">
           <p>Так выглядит подтверждение адреса после регистрации.</p>
           <p className="wf-muted">В демонстрационном режиме письма не отправляются.</p>
           <div><Button variant="text" onClick={() => setNotice("Повторная отправка станет доступна после подключения Keycloak.")}>Отправить письмо ещё раз</Button></div>

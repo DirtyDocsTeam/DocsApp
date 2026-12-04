@@ -1,15 +1,15 @@
 :root {
   color-scheme: light;
-  --brand: #e85002;
-  --brand-hover: #f16001;
-  --brand-ink: #9f3600;
-  --brand-soft: #fbeee6;
-  --foreground: #000;
-  --dark: #333;
-  --muted: #646464;
+  --brand: #fa5f05;
+  --brand-hover: #ff7b32;
+  --brand-ink: #993701;
+  --brand-soft: #fff0e6;
+  --foreground: #0b0c0d;
+  --dark: #333f48;
+  --muted: #605d5b;
   --gray: #a7a7a7;
-  --background: #ebebeb;
-  --surface: #f9f9f9;
+  --background: #edebe8;
+  --surface: #f6f6f6;
   --paper: #fff;
   --line: #dedbd8;
   --input-line: #8b8b8b;
@@ -250,6 +250,34 @@ legend { padding-inline: .25rem; font-size: .875rem; font-weight: 700; }
 .document-heading { font: 700 .9rem/1.25 Arial, Helvetica, sans-serif; }
 .document-heading[data-level="1"] { font-size: 1.25rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
 .document-heading[data-level="2"] { font-size: 1.025rem; margin-top: .8rem; }
+.document-sheet :is(h1, h2, h3, h4, h5, h6) { font-family: inherit; letter-spacing: normal; }
+.document-table { max-width: 100%; overflow-x: auto; }
+.document-table table { width: 100%; border-collapse: collapse; }
+.document-table :is(th, td) { padding: .3em .55em; border: 1px solid var(--line); }
+.document-table th { background: var(--surface); }
+.document-sheet :not(pre) > code { padding: .05em .24em; border-radius: 3px; background: var(--soft); }
+.document-sheet .contains-task-list { list-style: none; }
+.document-sheet .task-list-item input { margin-inline-end: .3em; }
+
+.print-document { display: none; }
+
+@media print {
+  @page dirtydocs-a4 { size: A4; margin: 20mm; }
+  @page dirtydocs-a5 { size: A5; margin: 15mm; }
+  body:has(.print-document) { min-width: 0; background: white; }
+  body:has(.print-document) .skip-link, .wf-shell:has(.print-document) .wf-header,
+  .wf-main:has(.print-document) > :not(.print-document), .print-document .preview-toolbar { display: none; }
+  .wf-shell:has(.print-document) { width: auto; min-height: 0; margin: 0; border: 0; background: white; }
+  .print-document { display: block; }
+  .print-document .preview-canvas { min-height: 0; padding: 0; background: white; }
+  .print-document .document-sheet { width: auto; min-height: 0; max-height: none; margin: 0; overflow: visible; padding: 0; border: 0; box-shadow: none; }
+  .print-document .document-sheet-a4 { page: dirtydocs-a4; }
+  .print-document .document-sheet-a5 { page: dirtydocs-a5; }
+  .print-document :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .print-document :is(pre, .document-table) { overflow: visible; }
+  .print-document pre { white-space: pre-wrap; }
+  .print-document tr { break-inside: avoid; }
+}
 
 .table-scroll { overflow-x: auto; }
 .table-scroll:focus-visible { outline-offset: -2px; }

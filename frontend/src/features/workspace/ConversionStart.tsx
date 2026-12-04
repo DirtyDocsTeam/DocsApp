@@ -3,27 +3,27 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
-import { Button } from "@/components/Wireframe";
+import { ActionLink, Button } from "@/components/Wireframe";
 import { useMarkdownFile } from "./useMarkdownFile";
-
-const formats = [
-  { name: "Markdown", extension: ".md", description: "Исходный файл" },
-  { name: "DOCX", extension: ".docx", description: "Для правок" },
-  { name: "PDF", extension: ".pdf", description: "Просмотр" },
-];
 
 export function ConversionStart() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const { load, error, reading } = useMarkdownFile(() => router.push("/create/settings"));
+  const { load, error, reading } = useMarkdownFile({
+    onLoaded: () => router.push("/create/settings"),
+    newDocument: true,
+  });
 
   return (
     <section className="dashboard-converter" id="convert" tabIndex={-1} aria-labelledby="convert-title">
       <div className="conversion-upload">
         <div className="conversion-heading">
-          <h2 id="convert-title">Конвертация Markdown</h2>
-          <p>Подготовьте документ в DOCX или PDF.</p>
+          <div className="conversion-steps" aria-label="Вход и форматы результата">
+            <span>Markdown</span><AppIcon name="arrow" size={14} /><span>DOCX</span><span>PDF</span>
+          </div>
+          <h2 id="convert-title">Оформите документ</h2>
+          <p>Загрузите исходник, выберите стиль и проверьте оформление.</p>
         </div>
         <div className="conversion-drop" data-dragging={dragging}
           onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
@@ -34,13 +34,13 @@ export function ConversionStart() {
             const file = event.dataTransfer.files[0];
             if (file) void load(file);
           }}>
-          <div className="conversion-drop-icon"><AppIcon name="upload" size={24} /></div>
+          <div className="conversion-drop-icon"><AppIcon name="upload" size={21} /></div>
           <div>
             <h3>Перетащите файл Markdown</h3>
             <p>.md или .markdown до 10 МБ</p>
           </div>
-          <Button variant="primary" disabled={reading} onClick={() => input.current?.click()}>
-            {reading ? "Читаем файл…" : "Выбрать файл"}<AppIcon name="arrow" size={17} />
+          <Button className="conversion-choose" disabled={reading} onClick={() => input.current?.click()}>
+            {reading ? "Читаем файл…" : "Выбрать файл"}<AppIcon name="arrow" size={16} />
           </Button>
           <input ref={input} hidden type="file" accept=".md,.markdown" onChange={(event) => {
             const file = event.target.files?.[0];
@@ -49,16 +49,13 @@ export function ConversionStart() {
           }} />
           {error ? <p role="alert">{error}</p> : null}
         </div>
-        <p className="conversion-note">Вложения можно добавить на следующем шаге.</p>
+        <ActionLink className="conversion-editor-link" href="/editor">Открыть редактор Markdown <AppIcon name="chevron" size={15} /></ActionLink>
       </div>
-      <ul className="conversion-formats" aria-label="Форматы файлов">
-        {formats.map(({ name, extension, description }) => (
-          <li key={name}>
-            <span className="conversion-format-label" aria-hidden="true">{extension}</span>
-            <span><strong>{name}</strong><small>{description}</small></span>
-          </li>
-        ))}
-      </ul>
+      <div className="conversion-art" aria-hidden="true">
+        <div className="conversion-sheet conversion-sheet-source"><span>.md</span><i /><i /><i /><i /></div>
+        <div className="conversion-sheet conversion-sheet-result"><span>PDF</span><i /><i /><i /><i /></div>
+        <span className="conversion-art-arrow"><AppIcon name="arrow" size={25} /></span>
+      </div>
     </section>
   );
 }

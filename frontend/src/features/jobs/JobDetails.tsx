@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ActionLink, Button, Panel, Screen, Table } from "@/components/Wireframe";
+import { ActionLink, Button, Panel, Screen } from "@/components/Wireframe";
 import { useDemoJobs, useWorkspaceDraft } from "../demo/DemoProvider";
 import { canCancelJob, formatDate, jobStatusLabels, processingStages, resultExpiresAt } from "../demo/demo-jobs";
 import { ValidationReport } from "../workspace/ValidationReport";
@@ -31,9 +31,9 @@ export function JobDetails({ id }: { id: string }) {
   if (canCancelJob(job.status)) {
     const stage = Math.min(3, Math.max(0, processingStages.indexOf(job.status) - (job.status === "BUILDING" || job.status === "VALIDATION" ? 1 : 0)));
     return (
-      <Screen title="Создаём документы" subtitle={`Шаг 2 из 3 · ${job.sourceName} · ${formats.join(" и ")}`}
+      <Screen title="Пробное задание" subtitle={`${job.sourceName} · ${formats.join(" и ")}`}
         back={<Button variant="text" onClick={() => cancelJob(id)}>Отменить обработку</Button>} note="Результат появится здесь автоматически">
-        <Panel className="wf-job-panel" title="Оформляем документ">
+        <Panel className="wf-job-panel" title="Ход обработки">
           <progress className="wf-progress" value={stage + 1} max={5} aria-label="Ход обработки" />
           <div role="status" aria-live="polite" className="wf-flow">
             {processingLabels.map((label, index) => (
@@ -66,24 +66,17 @@ export function JobDetails({ id }: { id: string }) {
 
   const report = job.findings.map(({ line, message }) => `Строка ${line}. ${message}`).join("\n") || "Замечаний нет.";
   return (
-    <Screen title="Документы готовы" subtitle={`Шаг 3 из 3 · ${job.sourceName} · Предупреждений: ${job.findings.length}`}
-      back={<ActionLink href="/create/settings">К настройкам</ActionLink>} note="Вложения будут удалены через 7 дней"
-      action={<Button variant="primary" disabled title="Требуется подключение обработки и хранилища">Скачать всё · ZIP</Button>}>
+    <Screen title="Пробное задание завершено" subtitle={`${job.sourceName} · Предупреждений: ${job.findings.length}`}
+      back={<ActionLink href="/jobs">К документам</ActionLink>}
+      action={job.filesRemoved || expiredResult === expiresAt ? null : <a className="wf-button wf-primary" href={`data:text/plain;charset=utf-8,${encodeURIComponent(report)}`} download={`report-${id}.txt`}>Скачать отчёт</a>}>
       <div className="wf-split">
-        <Panel title="Скачайте результат">
-          <Table columns={["Файл", "Размер", ""]} rows={formats.map((format) => [
-            `${job.sourceName.replace(/\.[^.]+$/, "")}.${format.toLowerCase()}`, "—",
-            <Button key={format} disabled title="Файл не создаётся в демонстрационном режиме">Скачать</Button>,
-          ])} />
-          {job.findings.map(({ line, message }) => <div className="wf-note" key={line}><strong>{message}</strong><p className="wf-muted">Документ готов. Замечание относится к строке {line}.</p></div>)}
-          {job.findings.length && draft.sourceName === job.sourceName ? <ActionLink href="/create/preview">Показать в документе</ActionLink> : null}
+        <Panel title="Проверка исходника">
+          <ValidationReport findings={job.findings} />
         </Panel>
-        <Panel title={job.filesRemoved ? "Файлы удалены" : expiredResult === expiresAt ? "Срок хранения истёк" : "Результат доступен 3 часа"}>
-          <p className="wf-muted">Срок хранения до {formatDate(expiresAt)}. Для скачивания файлов нужно подключить обработку и хранилище.</p>
-          <hr className="wf-rule" />
-          {!job.filesRemoved ? <a className="wf-button wf-text" href={`data:text/plain;charset=utf-8,${encodeURIComponent(report)}`} download={`report-${id}.txt`}>Скачать отчёт</a> : null}
-          <ActionLink href="/create/preview">Изменить оформление</ActionLink>
-          <ActionLink href="/">Создать новый документ</ActionLink>
+        <Panel title="Экспорт документа">
+          <p>Форматы задания: {formats.join(", ")}. Серверная обработка требует подключения файлового шлюза.</p>
+          {draft.sourceName === job.sourceName && !job.filesRemoved ? <ActionLink href="/create/preview">Открыть предпросмотр и сохранить PDF</ActionLink> : null}
+          <small>{job.filesRemoved ? "Файлы удалены" : expiredResult === expiresAt ? "Срок хранения отчёта истёк" : `Отчёт доступен до ${formatDate(expiresAt)}`}</small>
         </Panel>
       </div>
     </Screen>

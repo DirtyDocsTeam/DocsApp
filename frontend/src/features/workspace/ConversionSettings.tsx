@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ActionLink, Button, CheckboxField, Panel, Screen, SelectField, Table } from "@/components/Wireframe";
 import { useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
 import type { OutputFormat } from "../demo/demo-jobs";
-import { useMarkdownFile } from "./useMarkdownFile";
+import { markdownLimit, useMarkdownFile } from "./useMarkdownFile";
 
 const formats: OutputFormat[] = ["DOCX", "PDF"];
 
@@ -25,6 +25,8 @@ export function ConversionSettings() {
   const [attachmentError, setAttachmentError] = useState("");
   const selectedFormats = draft.formats ?? [draft.format];
   const totalSize = draft.attachments.reduce((total, file) => total + file.size, 0);
+  const sourceSize = draft.sourceSize ?? new Blob([draft.source]).size;
+  const validSource = Boolean(draft.source.trim()) && sourceSize <= markdownLimit;
 
   function addFiles(files: FileList) {
     const next = new Map(draft.attachments.map((file) => [file.id, file]));
@@ -42,13 +44,12 @@ export function ConversionSettings() {
   }
 
   return (
-    <Screen title="Настройте документ" subtitle="Шаг 1 из 3 · Загрузка и настройки" back={<ActionLink href="/">Назад</ActionLink>}
-      action={<Button variant="primary" disabled={!draft.source.trim() || selectedFormats.length === 0 || reading} onClick={() => router.push("/create/preview")}>Предпросмотр</Button>}
-      note="Документы — 3 часа · вложения — 7 дней">
+    <Screen title="Настройте документ" subtitle="Исходник, вложения и оформление" back={<ActionLink href="/">Назад</ActionLink>}
+      action={<Button variant="primary" disabled={!validSource || reading} onClick={() => router.push("/create/preview")}>Предпросмотр</Button>}>
       <div className="wf-split">
         <Panel title="Исходный файл">
           <div className="wf-row wf-file">
-            <div><strong>{draft.sourceName}</strong><p><small>{sizeLabel(draft.sourceSize ?? new TextEncoder().encode(draft.source).length)} · UTF-8</small></p></div>
+            <div><strong>{draft.sourceName}</strong><p><small>{sizeLabel(sourceSize)} · UTF-8</small></p></div>
             <Button variant="text" disabled={reading} onClick={() => input.current?.click()}>Заменить</Button>
             <input ref={input} type="file" hidden accept=".md,.markdown" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -57,6 +58,7 @@ export function ConversionSettings() {
             }} />
           </div>
           {error ? <p role="alert">{error}</p> : null}
+          {!validSource && !error ? <p>Добавьте Markdown объёмом до 10 МБ.</p> : null}
           <div className="wf-row">
             <h2>Вложения</h2>
             <Button variant="text" onClick={() => attachmentInput.current?.click()}>Добавить файлы</Button>
@@ -75,7 +77,8 @@ export function ConversionSettings() {
           {attachmentError ? <p role="alert">{attachmentError}</p> : <small>{sizeLabel(totalSize)} из 150 МБ</small>}
           <div><ActionLink href="/editor">Редактировать Markdown</ActionLink></div>
         </Panel>
-        <Panel title="Результат">
+        <Panel title="Оформление">
+          <p>Форматы пробного задания</p>
           {formats.map((format) => (
             <CheckboxField key={format} label={format} checked={selectedFormats.includes(format)} onChange={(event) => {
               const checked = event.target.checked;

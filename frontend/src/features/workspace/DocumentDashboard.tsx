@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { AppIcon } from "@/components/AppIcon";
+import decor from "../../../design/decor.jpg";
 import { useDemoJobs, useWorkspaceDraft } from "../demo/DemoProvider";
 import { canCancelJob, resultExpiresAt } from "../demo/demo-jobs";
 import { JobStatusBadge } from "../jobs/JobStatusBadge";
@@ -13,6 +15,8 @@ const shortcuts = [
   { href: "/check", label: "Проверить", icon: "check" },
   { href: "/reverse", label: "В Markdown", icon: "reverse" },
 ] as const;
+
+const templateFormat = { DOCX: "DOCX", ODT: "ODT", Markdown: "MD" } as const;
 
 export function DocumentDashboard() {
   const { jobs } = useDemoJobs();
@@ -27,8 +31,11 @@ export function DocumentDashboard() {
   return (
     <div className="dashboard">
       <div className="dashboard-heading">
-        <h1>Рабочая область</h1>
-        <p>Создавайте, оформляйте и проверяйте документы.</p>
+        <div>
+          <h1>Рабочая область<span aria-hidden="true">.</span></h1>
+          <p>Создавайте, оформляйте и проверяйте документы.</p>
+        </div>
+        <Link className="dashboard-mode" href="/help"><span aria-hidden="true" />Локальный режим<AppIcon name="help" size={15} /></Link>
       </div>
       <dl className="dashboard-metrics" aria-label="Сводка заданий">
         {metrics.map(({ label, value, icon }) => (
@@ -40,22 +47,12 @@ export function DocumentDashboard() {
       </dl>
       <ConversionStart />
       <aside className="dashboard-aside" aria-label="Черновик и недавние задания">
-        <div className="dashboard-draft">
-          <Link className="dashboard-draft-card" href="/editor">
-            <span className="dashboard-draft-mark"><AppIcon name="brand" size={22} /></span>
-            <span className="dashboard-draft-label">Черновик Markdown</span>
-            <strong>{draft.sourceName || "Новый документ"}</strong>
-            <span className="dashboard-draft-action">Открыть редактор <AppIcon name="arrow" size={17} /></span>
-            <span className="dashboard-draft-type" aria-hidden="true">.md</span>
-          </Link>
-        </div>
-        <nav className="dashboard-shortcuts" aria-label="Действия с документами">
-          {shortcuts.map(({ href, label, icon }) => (
-            <Link key={href} href={href}>
-              <span><AppIcon name={icon} size={18} /></span>{label}
-            </Link>
-          ))}
-        </nav>
+        <Link className="dashboard-draft-card" href="/editor">
+          <span className="dashboard-draft-label"><AppIcon name="brand" size={16} /> Черновик Markdown</span>
+          <strong>{draft.sourceName || "Новый документ"}</strong>
+          <span className="dashboard-draft-action">Открыть редактор <AppIcon name="arrow" size={16} /></span>
+          <Image className="dashboard-draft-art" src={decor} alt="" sizes="150px" />
+        </Link>
         <section className="dashboard-recent" aria-labelledby="recent-title">
           <div className="dashboard-section-heading">
             <h2 id="recent-title">Недавние задания</h2>
@@ -79,6 +76,13 @@ export function DocumentDashboard() {
           ) : <p className="wf-muted">Здесь появятся ваши задания.</p>}
         </section>
       </aside>
+      <nav className="dashboard-shortcuts" aria-label="Действия с документами">
+        {shortcuts.map(({ href, label, icon }) => (
+          <Link key={href} href={href}>
+            <span><AppIcon name={icon} size={18} /></span>{label}<AppIcon className="dashboard-shortcut-arrow" name="chevron" size={15} />
+          </Link>
+        ))}
+      </nav>
       <section className="dashboard-templates" aria-labelledby="templates-title">
         <div className="dashboard-section-heading">
           <h2 id="templates-title">Шаблоны документов</h2>
@@ -88,12 +92,13 @@ export function DocumentDashboard() {
           {templates.slice(0, 3).map((template) => (
             <Link className="dashboard-template" key={template.id} href={`/templates/fill/${template.id}`}>
               <span className="dashboard-template-preview" data-format={template.format} aria-hidden="true">
+                <span className="dashboard-template-format">{templateFormat[template.format]}</span>
                 <span className="dashboard-template-paper">
-                  <span>{template.format === "Markdown" ? "#" : template.format}</span>
-                  <i /><i /><i />
+                  <AppIcon name={template.format === "Markdown" ? "template" : "brand"} size={20} />
+                  <i /><i /><i /><i />
                 </span>
               </span>
-              <strong>{template.name}</strong>
+              <span className="dashboard-template-caption"><strong>{template.name}</strong><AppIcon name="chevron" size={14} /></span>
             </Link>
           ))}
           <Link className="dashboard-template" href="/templates/new">
@@ -102,15 +107,6 @@ export function DocumentDashboard() {
           </Link>
         </div>
       </section>
-      <Link className="dashboard-guide" href="/help">
-        <span className="dashboard-guide-copy">
-          <strong>Как начать</strong>
-          <span>Работа с документами <AppIcon name="arrow" size={16} /></span>
-        </span>
-        <span className="dashboard-guide-art" aria-hidden="true">
-          <AppIcon name="brand" size={54} />
-        </span>
-      </Link>
     </div>
   );
 }

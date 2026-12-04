@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ActionLink, Button, InputField, Panel, Screen } from "@/components/Wireframe";
 
 const sections = [
-  { name: "Создать документ", title: "Markdown → DOCX / PDF", steps: ["Загрузите Markdown и вложения.", "Выберите стиль и проверьте предпросмотр.", "Создайте и скачайте документы."], href: "/" },
+  { name: "Создать документ", title: "Оформление Markdown в браузере", steps: ["Загрузите файл Markdown в кодировке UTF-8 или откройте редактор.", "Выберите стиль и проверьте предпросмотр.", "Скачайте Markdown или выберите «Печать / PDF», чтобы сохранить оформленный документ."], href: "/" },
   { name: "Настроить стиль", title: "Оформление и проверка", steps: ["Откройте библиотеку стилей.", "Измените параметры личного стиля или создайте копию системного.", "Сохраните стиль и выберите его при создании документа."], href: "/themes" },
   { name: "Заполнить шаблон", title: "Документы из шаблона", steps: ["Выберите шаблон.", "Заполните поля или добавьте CSV для нескольких документов.", "Проверьте предпросмотр и форматы."], href: "/templates" },
   { name: "Проверить документ", title: "Проверка оформления", steps: ["Выберите DOCX и стиль.", "Откройте отчёт и просмотрите замечания.", "Укажите изменения для новой копии."], href: "/check" },
@@ -31,10 +31,10 @@ export function Help({ api = false }: { api?: boolean }) {
           <Panel title={section?.title ?? "Ничего не найдено"}>
             {section ? <ol className="wf-help-steps">{section.steps.map((step) => <li key={step}>{step}</li>)}</ol> : <p className="wf-muted">Попробуйте другое слово.</p>}
             {selected === 0 ? <>
-              <hr className="wf-rule" /><h3>Что можно добавить в Markdown</h3>
-              <p className="wf-muted">Изображения · таблицы · формулы LaTeX · Mermaid · PlantUML · блоки кода</p>
-              <div><ActionLink href="/create/errors">Не найдено вложение ›</ActionLink></div>
-              <div><ActionLink href="/jobs">Файлы больше недоступны ›</ActionLink></div>
+              <hr className="wf-rule" /><h3>Локальный режим</h3>
+              <p className="wf-muted">Исходник и настройки хранятся в памяти вкладки до обновления. Предпросмотр отображает таблицы, списки задач, ссылки и блоки кода. Вместо изображений показываются их подписи.</p>
+              <p className="wf-muted">В пробном задании можно проверить структуру Markdown и скачать отчёт. Для формирования DOCX нужен сервер обработки и файловый шлюз.</p>
+              <div><ActionLink href="/jobs">Открыть задания ›</ActionLink></div>
             </> : section ? <div><ActionLink href={section.href}>{section.name} ›</ActionLink></div> : null}
           </Panel>
         </div>

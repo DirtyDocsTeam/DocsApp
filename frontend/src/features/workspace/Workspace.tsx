@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useDeferredValue, useMemo, useRef, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { useDemoJobs, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
 import { DocumentPreview } from "./DocumentPreview";
+import { DownloadMarkdown } from "./DownloadMarkdown";
 import { checkMarkdown } from "./markdown";
 import { ValidationReport } from "./ValidationReport";
+import { markdownLimit, useMarkdownFile } from "./useMarkdownFile";
 import { initialDraft } from "./workspace-draft";
 
-const mainLimit = 10_000_000;
 const attachmentsLimit = 150_000_000;
 
 function displaySize(size: number) {
@@ -26,49 +27,19 @@ export function Workspace() {
   const [showReport, setShowReport] = useState(false);
   const [sourceError, setSourceError] = useState("");
   const [attachmentError, setAttachmentError] = useState("");
-  const [reading, setReading] = useState(false);
+  const { load, error: uploadError, reading, reset: resetUpload } = useMarkdownFile();
   const [submitting, startNavigation] = useTransition();
   const sourceInput = useRef<HTMLInputElement>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
-  const sourceRevision = useRef(0);
   const deferredSource = useDeferredValue(source);
   const findings = useMemo(() => checkMarkdown(deferredSource), [deferredSource]);
   const theme = themes.find(({ id }) => id === themeId) ?? themes[0];
 
-  useEffect(() => () => {
-    sourceRevision.current += 1;
-  }, []);
-
   function replaceSource(text: string, name: string) {
-    sourceRevision.current += 1;
-    setReading(false);
+    resetUpload();
     setSourceError("");
     setDraft((current) => ({ ...current, source: text, sourceName: name, sourceSize: undefined }));
-  }
-
-  async function loadSource(file: File) {
-    const revision = ++sourceRevision.current;
-    setSourceError("");
-    if (!/\.(md|markdown)$/i.test(file.name) || file.size > mainLimit) {
-      setReading(false);
-      setSourceError("Выберите файл Markdown (.md или .markdown) размером до 10 МБ.");
-      return;
-    }
-
-    setReading(true);
-    try {
-      const contents = await file.text();
-      if (revision === sourceRevision.current) {
-        replaceSource(contents.replace(/\r\n?/g, "\n"), file.name);
-      }
-    } catch {
-      if (revision === sourceRevision.current) {
-        setSourceError("Не удалось прочитать файл. Выберите его ещё раз.");
-      }
-    } finally {
-      if (revision === sourceRevision.current) setReading(false);
-    }
   }
 
   function addAttachments(files: FileList) {
@@ -98,7 +69,7 @@ export function Workspace() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (reading || submitting) return;
-    if (!source.trim() || new Blob([source]).size > mainLimit) {
+    if (!source.trim() || new Blob([source]).size > markdownLimit) {
       setSourceError("Добавьте Markdown объёмом до 10 МБ.");
       editor.current?.focus();
       return;
@@ -120,7 +91,10 @@ export function Workspace() {
           <h1>Оформление документа</h1>
           <p>Подготовьте Markdown, выберите тему и формат результата.</p>
         </div>
-        <Link className="button" href="/jobs">История заданий <span aria-hidden="true">→</span></Link>
+        <div className="wf-inline">
+          <DownloadMarkdown source={source} name={sourceName} />
+          <Link className="button" href="/create/settings">К настройкам <span aria-hidden="true">→</span></Link>
+        </div>
       </div>
 
       <form className="workspace-form" onSubmit={submit}>
@@ -138,7 +112,10 @@ export function Workspace() {
                 accept=".md,.markdown"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
-                  if (file) void loadSource(file);
+                  if (file) {
+                    setSourceError("");
+                    void load(file);
+                  }
                   event.target.value = "";
                 }}
               />
@@ -162,7 +139,7 @@ export function Workspace() {
               />
               <p className="field-note" id="source-name">{sourceName} · до 10 МБ</p>
               {reading ? <p role="status">Читаем файл…</p> : null}
-              {sourceError ? <p className="field-error" role="alert">{sourceError}</p> : null}
+              {sourceError || uploadError ? <p className="field-error" role="alert">{sourceError || uploadError}</p> : null}
             </div>
             <div className="attachments">
               <div className="field-heading">
@@ -247,7 +224,7 @@ export function Workspace() {
                 <option value="PDF">PDF</option>
               </select>
             </label>
-            <button className="button button-primary" type="submit" disabled={reading || submitting}>Создать задание</button>
+            <button className="button button-primary" type="submit" disabled={reading || submitting}>Пробное задание</button>
           </div>
         </section>
       </form>
