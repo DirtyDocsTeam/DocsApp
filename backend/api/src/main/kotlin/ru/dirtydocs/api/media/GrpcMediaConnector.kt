@@ -1,71 +1,55 @@
 package ru.dirtydocs.api.media
 
-import io.quarkus.grpc.GrpcClient
+import io.quarkus.grpc.GrpcService
+import io.smallrye.mutiny.Uni
 import jakarta.enterprise.context.ApplicationScoped
-import kotlinx.coroutines.runBlocking
-import ru.dirtydocs.api.media.MediaProto.*
 
+/**
+ * Internal Main API gRPC boundary used by the S3 Gateway.
+ *
+ * Gateway authentication belongs to the transport configuration. Receipt input
+ * is nevertheless validated before it reaches the durable media lifecycle.
+ */
+@GrpcService
 @ApplicationScoped
 class GrpcMediaConnector(
-    @GrpcClient("media-service") private val stub: MediaServiceGrpcKt.MediaServiceCoroutineStub
-) : MediaEvictionGateway,
-    MediaExpectationGateway,
-    MediaReceiptGateway,
-    MediaLocationGateway {
-
-    override fun evict(mediaId: Long, storagePath: String): Boolean = runBlocking {
-        val request = EvictMediaRequest.newBuilder()
-            .setMediaId(mediaId)
-            .setStoragePath(storagePath)
-            .build()
-        stub.evictMedia(request).deleted
+    private val receipts: MediaReceiptService,
+    private val locations: MediaStoragePathResolver,
+) : MutinyMediaServiceGrpc.MediaServiceImplBase() {
+    override fun confirmMediaReceipt(request: ConfirmMediaReceiptRequest): Uni<ConfirmMediaReceiptResponse> {
+        val metadataIsValid = request.expectationId.isNotBlank() &&
+            request.userId > 0 &&
+            request.fileHash.isNotBlank() &&
+            request.mimeType.isNotBlank() &&
+            request.storagePath.isNotBlank() &&
+            request.publicPath.isNotBlank() &&
+            request.receiptKey.isNotBlank()
+        val accepted = if (!metadataIsValid) {
+            false
+        } else {
+            try {
+                receipts.confirmReceipt(
+                    userId = request.userId,
+                    hash = request.fileHash,
+                    mimeType = request.mimeType,
+                    storagePath = request.storagePath,
+                    publicPath = request.publicPath,
+                    receiptKey = request.receiptKey,
+                )
+                true
+            } catch (_: IllegalArgumentException) {
+                false
+            }
+        }
+        return Uni.createFrom().item(
+            ConfirmMediaReceiptResponse.newBuilder().setAccepted(accepted).build(),
+        )
     }
 
-    override fun expectMedia(
-        expectationId: String,
-        userId: Long,
-        jobId: Long,
-        fileHash: String,
-        expiresAt: String,
-        idempotencyKey: String,
-    ): Boolean = runBlocking {
-        val request = ExpectMediaRequest.newBuilder()
-            .setExpectationId(expectationId)
-            .setUserId(userId)
-            .setJobId(jobId)
-            .setFileHash(fileHash)
-            .setExpiresAt(expiresAt)
-            .setIdempotencyKey(idempotencyKey)
-            .build()
-        stub.expectMedia(request).accepted
-    }
-
-    override fun confirmReceipt(
-        expectationId: String,
-        userId: Long,
-        fileHash: String,
-        mimeType: String,
-        storagePath: String,
-        publicPath: String,
-        receiptKey: String,
-    ): Boolean = runBlocking {
-        val request = ConfirmMediaReceiptRequest.newBuilder()
-            .setExpectationId(expectationId)
-            .setUserId(userId)
-            .setFileHash(fileHash)
-            .setMimeType(mimeType)
-            .setStoragePath(storagePath)
-            .setPublicPath(publicPath)
-            .setReceiptKey(receiptKey)
-            .build()
-        stub.confirmMediaReceipt(request).accepted
-    }
-
-    override fun getMediaPath(externalId: String): String? = runBlocking {
-        val request = GetMediaPathRequest.newBuilder()
-            .setExternalId(externalId)
-            .build()
-        val response = stub.getMediaPath(request)
-        response.storagePath.takeIf { it.isNotBlank() }
+    override fun getMediaPath(request: GetMediaPathRequest): Uni<GetMediaPathResponse> {
+        val storagePath = request.externalId.takeIf(String::isNotBlank)?.let(locations::resolve)
+        return Uni.createFrom().item(
+            GetMediaPathResponse.newBuilder().setStoragePath(storagePath.orEmpty()).build(),
+        )
     }
 }
