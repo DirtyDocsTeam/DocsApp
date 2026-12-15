@@ -1,0 +1,98 @@
+name: docsapp
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dirtydocs
+      POSTGRES_USER: dirtydocs
+      POSTGRES_PASSWORD: dirtydocs
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dirtydocs", "-d", "dirtydocs"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.15
+    command: ["server", "-dir=/data", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-s3"]
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8333/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "127.0.0.1:8082:8080"
+    environment:
+      KC_HOSTNAME: http://localhost:8082
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/docsapp-realm.json:/opt/keycloak/data/import/docsapp-realm.json:ro
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'HEAD /health/ready HTTP/1.0\r\n\r\n' >&3; read -r status <&3; [[ \"$$status\" == HTTP/*' 200 '* ]]"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  s3-gateway:
+    build:
+      context: ../backend/s3-gateway
+    profiles: [s3-gateway]
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      - SEAWEEDFS_MASTER=seaweedfs:9333
+      - MAIN_API_URL=http://api:8080
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ../backend/api
+      dockerfile: src/main/docker/Dockerfile.compose
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - DB_URL=jdbc:postgresql://db:5432/dirtydocs
+      - DB_USER=dirtydocs
+      - DB_PASSWORD=dirtydocs
+      - QUARKUS_OIDC_AUTH_SERVER_URL=http://keycloak:8080/realms/docsapp
+      - QUARKUS_OIDC_CLIENT_ID=docsapp-api
+      - QUARKUS_OIDC_AUTHENTICATION_PKCE_REQUIRED=true
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /q/health/ready HTTP/1.0\r\n\r\n' >&3; read -r status <&3; [[ \"$$status\" == HTTP/*' 200 '* ]]"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    build: ../frontend
+    profiles: [frontend]
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  seaweedfs-data:
+  keycloak-data:

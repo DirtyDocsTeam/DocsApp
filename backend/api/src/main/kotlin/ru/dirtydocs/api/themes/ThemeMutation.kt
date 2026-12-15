@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.themes
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import jakarta.ws.rs.ClientErrorException
 import jakarta.ws.rs.core.Response
@@ -32,7 +32,7 @@ class ThemeMutation(
     @Mutation
     @Description("Create a theme owned by the current user")
     fun createTheme(
-        env: DataFetchingEnvironment,
+        env: Context,
         name: String,
         isPublic: Boolean,
         parameters: ThemeParameters,
@@ -56,7 +56,7 @@ class ThemeMutation(
     @Mutation
     @Description("Update an owned theme when its version matches")
     fun updateTheme(
-        env: DataFetchingEnvironment,
+        env: Context,
         id: Long,
         expectedUpdatedAt: OffsetDateTime,
         name: String,

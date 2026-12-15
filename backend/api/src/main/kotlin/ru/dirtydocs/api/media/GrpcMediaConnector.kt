@@ -2,7 +2,6 @@ package ru.dirtydocs.api.media
 
 import io.quarkus.grpc.GrpcService
 import io.smallrye.mutiny.Uni
-import jakarta.enterprise.context.ApplicationScoped
 
 /**
  * Internal Main API gRPC boundary used by the S3 Gateway.
@@ -11,7 +10,6 @@ import jakarta.enterprise.context.ApplicationScoped
  * is nevertheless validated before it reaches the durable media lifecycle.
  */
 @GrpcService
-@ApplicationScoped
 class GrpcMediaConnector(
     private val receipts: MediaReceiptService,
     private val locations: MediaStoragePathResolver,

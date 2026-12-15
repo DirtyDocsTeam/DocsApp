@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.themes.styles
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import jakarta.ws.rs.ClientErrorException
 import jakarta.ws.rs.core.Response
@@ -30,7 +30,7 @@ class StyleMutation(
     @Mutation
     @Description("Create a style in an editable theme")
     fun createStyle(
-        env: DataFetchingEnvironment,
+        env: Context,
         themeId: Long,
         type: StyleType,
         exampleText: String,
@@ -52,7 +52,7 @@ class StyleMutation(
     @Mutation
     @Description("Replace a style in an editable theme")
     fun updateStyle(
-        env: DataFetchingEnvironment,
+        env: Context,
         id: Long,
         type: StyleType,
         exampleText: String,
@@ -80,7 +80,7 @@ class StyleMutation(
             .execute() == 1
     }
 
-    private fun fetchStyle(env: DataFetchingEnvironment, id: Long): Style =
+    private fun fetchStyle(env: Context, id: Long): Style =
         ThemeProjections.STYLE.select(env, contexts.get()).fetchById(dsl, id)
             ?: error("Editable style is not visible")
 

@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.jobs
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import org.eclipse.microprofile.graphql.Description
 import org.eclipse.microprofile.graphql.GraphQLApi
@@ -23,7 +23,7 @@ class JobQuery(
 ) {
     @Query
     @Description("List current user jobs")
-    fun myJobs(env: DataFetchingEnvironment, limit: Int = 10, offset: Int = 0): List<JobRequest> {
+    fun myJobs(env: Context, limit: Int = 10, offset: Int = 0): List<JobRequest> {
         tokenAccess.requireRead { it.jobs }
         val context = contexts.get()
         val projection = REQUEST.select(env, context)
@@ -31,7 +31,7 @@ class JobQuery(
     }
     @Query
     @Description("List current user results")
-    fun userResults(env: DataFetchingEnvironment, limit: Int = 10, offset: Int = 0): List<JobResult> {
+    fun userResults(env: Context, limit: Int = 10, offset: Int = 0): List<JobResult> {
         tokenAccess.requireRead { it.jobs }
         val context = contexts.get()
         val projection = RESULT.select(env, context)

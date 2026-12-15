@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.media
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import org.eclipse.microprofile.graphql.Description
 import org.eclipse.microprofile.graphql.GraphQLApi
@@ -18,7 +18,7 @@ class MediaQuery(
 ) {
     @Query
     @Description("Get an input media artifact by id")
-    fun jobMedia(env: DataFetchingEnvironment, id: Long): Media? {
+    fun jobMedia(env: Context, id: Long): Media? {
         tokenAccess.requireRead { it.jobs }
         val context = contexts.get()
         return MediaProjections.JOB_MEDIA.select(env, context).fetchById(dsl, id)
@@ -26,7 +26,7 @@ class MediaQuery(
 
     @Query
     @Description("Get an output media artifact by id")
-    fun resultMedia(env: DataFetchingEnvironment, id: Long): Media? {
+    fun resultMedia(env: Context, id: Long): Media? {
         tokenAccess.requireRead { it.jobs }
         val context = contexts.get()
         return MediaProjections.RESULT_MEDIA.select(env, context).fetchById(dsl, id)
