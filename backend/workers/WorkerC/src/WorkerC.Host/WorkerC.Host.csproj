@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DirtyDocs.WorkerC</RootNamespace>
+    <AssemblyName>DirtyDocs.WorkerC.Host</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.71.0" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.71.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.71.0" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The protocol lives in the API repository and is shared by every worker.
+      WorkerExecution is implemented here; WorkerControl and the messages are
+      generated as a client.
+    -->
+    <Protobuf Include="../../../../api/src/main/proto/worker.proto" GrpcServices="Both" />
+  </ItemGroup>
+
+</Project>

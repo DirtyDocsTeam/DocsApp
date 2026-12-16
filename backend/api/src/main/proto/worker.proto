@@ -1,43 +1,193 @@
 syntax = "proto3";
 
+import "google/protobuf/timestamp.proto";
+
 option java_multiple_files = true;
-option java_package = "ru.dirtydocs.api.jobs";
+option java_package = "ru.dirtydocs.api.workers";
 option java_outer_classname = "WorkerProto";
+option csharp_namespace = "DirtyDocs.Workers.Contracts";
 
 package worker;
 
-service WorkerService {
+// Worker -> API control plane.
+service WorkerControl {
+  rpc RegisterWorker (RegisterWorkerRequest) returns (RegisterWorkerResponse);
+  rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse);
+  rpc ReportStatus (ReportStatusRequest) returns (ReportStatusResponse);
+  rpc CompleteJob (CompleteJobRequest) returns (CompleteJobResponse);
+  rpc FailJob (FailJobRequest) returns (FailJobResponse);
+}
+
+// API -> worker execution plane.
+service WorkerExecution {
   rpc AssignJob (AssignJobRequest) returns (AssignJobResponse);
-  rpc AnnounceWorker (AnnounceWorkerRequest) returns (AnnounceWorkerResponse);
-  rpc AnnounceJobStatus (AnnounceJobStatusRequest) returns (AnnounceJobStatusResponse);
+  rpc CancelJob (CancelJobRequest) returns (CancelJobResponse);
+}
+
+enum JobType {
+  JOB_TYPE_UNSPECIFIED = 0;
+  JOB_TYPE_CONVERSION = 1;
+  JOB_TYPE_VALIDATION = 2;
+  JOB_TYPE_TEMPLATING = 3;
+}
+
+enum JobStatus {
+  JOB_STATUS_UNSPECIFIED = 0;
+  JOB_STATUS_WAITING_FOR_MEDIA = 1;
+  JOB_STATUS_QUEUED = 2;
+  JOB_STATUS_PROCESSING = 3;
+  JOB_STATUS_PARSING = 4;
+  JOB_STATUS_RENDERING = 5;
+  JOB_STATUS_BUILDING = 6;
+  JOB_STATUS_VALIDATION = 7;
+  JOB_STATUS_COMPLETED = 8;
+  JOB_STATUS_COMPLETED_WITH_WARNINGS = 9;
+  JOB_STATUS_FAILED = 10;
+  JOB_STATUS_VALIDATION_FAILED = 11;
+  JOB_STATUS_CANCELLED = 12;
+}
+
+enum OutputFormat {
+  OUTPUT_FORMAT_UNSPECIFIED = 0;
+  OUTPUT_FORMAT_DOCX = 1;
+  OUTPUT_FORMAT_PDF = 2;
+  OUTPUT_FORMAT_ODT = 3;
+}
+
+enum DiagnosticSeverity {
+  DIAGNOSTIC_SEVERITY_UNSPECIFIED = 0;
+  DIAGNOSTIC_INFO = 1;
+  DIAGNOSTIC_WARNING = 2;
+  DIAGNOSTIC_ERROR = 3;
+}
+
+message Artifact {
+  // Internal object key. Clients never receive this value.
+  string storage_key = 1;
+  // Optional short-lived URL. Empty means the worker accesses S3 directly.
+  string download_url = 2;
+  string mime_type = 3;
+  string sha256 = 4;
+  int64 size_bytes = 5;
+  string original_filename = 6;
+}
+
+message Diagnostic {
+  string code = 1;
+  DiagnosticSeverity severity = 2;
+  string message = 3;
+  int32 line = 4;
+  int32 column = 5;
+}
+
+message RegisterWorkerRequest {
+  string worker_id = 1;
+  string host = 2;
+  uint32 port = 3;
+  repeated JobType supported_job_types = 4;
+  uint32 capacity = 5;
+  string version = 6;
+  // New value for every process start. It lets the API distinguish a real
+  // worker restart from a duplicate registration of the same live process.
+  string instance_id = 7;
+}
+
+message RegisterWorkerResponse {
+  bool accepted = 1;
+  uint32 heartbeat_interval_seconds = 2;
+  string rejection_reason = 3;
+  // Opaque session token for subsequent WorkerControl calls. The worker must
+  // send it as `authorization: Bearer <token>` metadata.
+  string session_token = 4;
+  uint32 session_ttl_seconds = 5;
+}
+
+message HeartbeatRequest {
+  string worker_id = 1;
+  uint32 available_slots = 2;
+  repeated int64 active_job_ids = 3;
+}
+
+message HeartbeatResponse {
+  bool accepted = 1;
+  uint32 heartbeat_interval_seconds = 2;
+  bool should_reregister = 3;
 }
 
 message AssignJobRequest {
   int64 job_id = 1;
-  string delivery_key = 2;
+  string job_external_id = 2;
+  string delivery_key = 3;
+  JobType job_type = 4;
+  OutputFormat output_format = 5;
+  google.protobuf.Timestamp deadline = 6;
+
+  Artifact primary = 7;
+  repeated Artifact attachments = 8;
+
+  // Versioned render theme assembled by the API. The worker must not read the database.
+  string theme_json = 9;
+  // Versioned conversion options taken from job_request.parameters.
+  string options_json = 10;
 }
 
 message AssignJobResponse {
   bool accepted = 1;
+  string rejection_reason = 2;
+  uint32 retry_after_seconds = 3;
 }
 
-message AnnounceWorkerRequest {
-  string worker_id = 1;
-  string host = 2;
-  uint32 port = 3;
-  repeated string supported_job_types = 4;
-}
-
-message AnnounceWorkerResponse {
-  bool accepted = 1;
-}
-
-message AnnounceJobStatusRequest {
+message CancelJobRequest {
   int64 job_id = 1;
-  string status = 2;
-  string delivery_key = 3;
+  string delivery_key = 2;
+  string reason = 3;
 }
 
-message AnnounceJobStatusResponse {
+message CancelJobResponse {
   bool accepted = 1;
+}
+
+message ReportStatusRequest {
+  int64 job_id = 1;
+  string delivery_key = 2;
+  JobStatus status = 3;
+  uint32 progress_percent = 4;
+  string message = 5;
+  string worker_id = 6;
+}
+
+message ReportStatusResponse {
+  bool accepted = 1;
+  string rejection_reason = 2;
+}
+
+message CompleteJobRequest {
+  int64 job_id = 1;
+  string delivery_key = 2;
+  Artifact result = 3;
+  repeated Diagnostic diagnostics = 4;
+  string worker_id = 5;
+}
+
+message CompleteJobResponse {
+  bool accepted = 1;
+  string result_external_id = 2;
+  string rejection_reason = 3;
+}
+
+message FailJobRequest {
+  int64 job_id = 1;
+  string delivery_key = 2;
+  string error_code = 3;
+  string error_message = 4;
+  bool retryable = 5;
+  repeated Diagnostic diagnostics = 6;
+  string worker_id = 7;
+  bool validation_failed = 8;
+}
+
+message FailJobResponse {
+  bool accepted = 1;
+  bool retry_scheduled = 2;
+  string rejection_reason = 3;
 }
