@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.themes
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import org.eclipse.microprofile.graphql.Description
 import org.eclipse.microprofile.graphql.GraphQLApi
@@ -20,7 +20,7 @@ class ThemeQuery(
 ) {
     @Query
     @Description("List personal themes")
-    fun listPersonalThemes(env: DataFetchingEnvironment, limit: Int = 10, offset: Int = 0): List<Theme> {
+    fun listPersonalThemes(env: Context, limit: Int = 10, offset: Int = 0): List<Theme> {
         tokenAccess.requireRead { it.themes }
         val context = contexts.get()
         val projection = THEME.select(env, context)
@@ -29,7 +29,7 @@ class ThemeQuery(
     }
     @Query
     @Description("Search personal themes")
-    fun searchPersonalThemes(env: DataFetchingEnvironment, query: String, limit: Int = 10, offset: Int = 0): List<Theme> {
+    fun searchPersonalThemes(env: Context, query: String, limit: Int = 10, offset: Int = 0): List<Theme> {
         tokenAccess.requireRead { it.themes }
         val context = contexts.get()
         val projection = THEME.select(env, context)
@@ -40,7 +40,7 @@ class ThemeQuery(
 
     @Query
     @Description("List themes")
-    fun listThemes(env: DataFetchingEnvironment, limit: Int = 10, offset: Int = 0): List<Theme> {
+    fun listThemes(env: Context, limit: Int = 10, offset: Int = 0): List<Theme> {
         tokenAccess.requireRead { it.themes }
         val context = contexts.get()
         val projection = THEME.select(env, context)
@@ -48,7 +48,7 @@ class ThemeQuery(
     }
     @Query
     @Description("Search themes")
-    fun searchThemes(env: DataFetchingEnvironment, query: String, limit: Int = 10, offset: Int = 0): List<Theme> {
+    fun searchThemes(env: Context, query: String, limit: Int = 10, offset: Int = 0): List<Theme> {
         tokenAccess.requireRead { it.themes }
         val context = contexts.get()
         val projection = THEME.select(env, context)
@@ -58,7 +58,7 @@ class ThemeQuery(
 
     @Query
     @Description("Get theme by id")
-    fun getTheme(env: DataFetchingEnvironment, id: Long): Theme? {
+    fun getTheme(env: Context, id: Long): Theme? {
         tokenAccess.requireRead { it.themes }
         val context = contexts.get()
         val projection = THEME.select(env, context)
@@ -66,7 +66,7 @@ class ThemeQuery(
     }
     @Query
     @Description("Get themes by ids")
-    fun getThemes(env: DataFetchingEnvironment, ids: List<Long>): List<Theme> {
+    fun getThemes(env: Context, ids: List<Long>): List<Theme> {
         tokenAccess.requireRead { it.themes }
         val context = contexts.get()
         val projection = THEME.select(env, context)

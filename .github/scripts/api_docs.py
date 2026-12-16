@@ -92,7 +92,7 @@ SECURITY_ANNOTATIONS = {
     "RolesAllowed": "роли",
 }
 
-GQL_FRAMEWORK_TYPES = {"DataFetchingEnvironment", "DataFetchingFieldSelectionSet", "SelectionSet"}
+GQL_FRAMEWORK_TYPES = {"Context", "DataFetchingEnvironment", "DataFetchingFieldSelectionSet", "SelectionSet"}
 
 GQL_SCALARS = {
     "String", "Int", "Long", "Short", "Byte", "Char", "Float", "Double", "Boolean", "ID",

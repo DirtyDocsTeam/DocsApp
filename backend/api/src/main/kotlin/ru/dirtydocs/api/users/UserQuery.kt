@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.users
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import org.eclipse.microprofile.graphql.Description
 import org.eclipse.microprofile.graphql.GraphQLApi
@@ -18,7 +18,7 @@ class UserQuery(
 ) {
     @Query
     @Description("Get current user")
-    fun me(env: DataFetchingEnvironment): User? {
+    fun me(env: Context): User? {
         tokenAccess.requireRead { it.userData }
         val context = contexts.get()
         val viewerId = context.viewerId ?: return null

@@ -2,6 +2,7 @@ package ru.dirtydocs.data
 
 import graphql.schema.DataFetchingEnvironment
 import graphql.schema.DataFetchingFieldSelectionSet
+import io.smallrye.graphql.api.Context
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import org.jooq.Condition
@@ -227,8 +228,8 @@ class Projection<T : Any>(
         }
     }
 
-    fun select(env: DataFetchingEnvironment, context: ProjectionContext): SelectedProjection<T> =
-        compile(env.selectionSet.toSelection(), context)
+    fun select(env: Context, context: ProjectionContext): SelectedProjection<T> =
+        compile(env.unwrap(DataFetchingEnvironment::class.java).selectionSet.toSelection(), context)
 
     fun compile(
         selection: Selection,

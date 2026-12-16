@@ -1,9 +1,10 @@
 package ru.dirtydocs.api.doc
 
+import jakarta.json.bind.annotation.JsonbCreator
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class PageSize (
+data class PageSize @JsonbCreator constructor(
     val width: Float,
     val widthMeasure: Measurement,
     val height: Float,
