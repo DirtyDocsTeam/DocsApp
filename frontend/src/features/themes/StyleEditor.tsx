@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActionLink, Button, CheckboxField, InputField, Panel, Screen, SelectField, Table } from "@/components/Wireframe";
-import { createDemoId, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
+import { AppIcon } from "@/components/AppIcon";
+import { ServerThemes } from "./ServerThemes";
+import { useDemoIdentity, createDemoId, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
 
 const formattingGroups = [
   { name: "Основной текст", fields: [
@@ -22,6 +24,7 @@ const formattingGroups = [
 
 export function StyleEditor({ id, mode }: { id?: string; mode: "edit" | "new" | "copy" | "rules" }) {
   const router = useRouter();
+  const { server } = useDemoIdentity();
   const { themes, setThemes, setCollections } = useDemoThemes();
   const { setDraft } = useWorkspaceDraft();
   const original = themes.find((theme) => theme.id === id);
@@ -68,11 +71,14 @@ export function StyleEditor({ id, mode }: { id?: string; mode: "edit" | "new" | 
     router.push("/themes");
   }
 
+  if (server.workspace) return <ServerThemes themes={server.workspace.themes} refresh={server.refresh} />;
+
   return (
     <Screen title={name || "Новый стиль"}
-      subtitle={rules ? "Правила преобразования текста и проверки." : opened.length ? "Личный стиль · изменения ещё не сохранены." : "Оформление · разделы параметров свёрнуты"}
-      back={<ActionLink href="/themes">К списку стилей</ActionLink>} note={rules ? undefined : "Параметры прокручиваются независимо от образца"}
-      action={<Button variant="primary" onClick={save} disabled={readOnly || !name.trim()}>Сохранить стиль</Button>}>
+      subtitle={readOnly ? "Системный стиль. Создайте копию, чтобы изменить настройки." :
+        rules ? "Правила преобразования и проверки текста" : "Оформление текста и страницы"}
+      back={<ActionLink href="/themes">К списку стилей</ActionLink>}
+      action={readOnly ? <ActionLink href={`/styles/copy/${original?.id}`} variant="primary">Создать копию</ActionLink> : <Button variant="primary" onClick={save} disabled={!name.trim()}>Сохранить стиль</Button>}>
       <div className="wf-layout-tabs">
         <div className="wf-tabs">
           <Button variant="tab" aria-pressed={!rules} onClick={() => setRules(false)}>Оформление</Button>
@@ -100,7 +106,7 @@ export function StyleEditor({ id, mode }: { id?: string; mode: "edit" | "new" | 
               {formattingGroups.map(({ name, fields }) => (
                 <div className="wf-flow wf-settings-group" key={name}>
                   <Button variant="text" className="wf-between" aria-expanded={opened.includes(name)} onClick={() => setOpened((current) => current.includes(name) ? current.filter((item) => item !== name) : [...current, name])}>
-                    <strong>{name}</strong><span>{opened.includes(name) ? "⌃" : "›"}</span>
+                    <strong>{name}</strong><AppIcon name="chevron" size={18} />
                   </Button>
                   {opened.includes(name) ? <div className="wf-pair">{fields.map(field)}</div> : null}
                 </div>

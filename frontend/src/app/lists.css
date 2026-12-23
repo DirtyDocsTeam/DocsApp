@@ -1,0 +1,77 @@
+.job-list { container-type: inline-size; min-width: 0; }
+.job-list .section-title { margin-bottom: 12px; }
+.job-tools, .job-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.job-tools { justify-content: space-between; gap: 14px; padding-bottom: 10px; }
+.job-filters button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--dark);
+  font-size: 13px;
+  font-weight: 620;
+}
+.job-filters button span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.job-filters button:hover { background: var(--brand-soft); }
+.job-filters button[aria-pressed=true] { color: var(--foreground); background: var(--brand-tint); }
+.job-filters button[aria-pressed=true] span { color: var(--brand-ink); }
+.job-search { display: flex; align-items: center; gap: 10px; width: min(100%, 340px); padding: 0 12px; border: 1px solid var(--input-line); border-radius: var(--radius-control); }
+.job-search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.job-search input { width: 100%; min-width: 0; height: 40px; outline: 0; border: 0; font-size: 14px; }
+.job-list ul, .template-library ul { list-style: none; margin: 0; padding: 0; }
+.job-list li, .template-library li { border-top: 1px solid var(--line); }
+.job-list li a {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 26px minmax(0, 1fr) minmax(188px, .55fr) minmax(192px, .68fr) 150px;
+  min-height: 76px;
+  gap: 8px 14px;
+  padding: 12px 10px;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.dashboard .job-list li a { grid-template-columns: 26px minmax(0,1fr) minmax(192px, 30%) 18px; min-height: 68px; padding-inline-start: 4px; }
+.job-list li a:hover { background: var(--surface); }
+.job-list li a:hover strong, .job-list li a:hover .job-open { color: var(--brand-ink); }
+.job-name { display: grid; gap: 3px; overflow-wrap: anywhere; min-width: 0; }
+.job-name strong { font-weight: 650; font-size: 14px; }
+.job-name span, .job-time { font-size: 13px; color: var(--muted); }
+.job-open { justify-self: end; display: flex; align-items: center; gap: 6px; color: var(--dark); font-size: 13px; font-weight: 600; }
+.job-empty { color: var(--muted); padding-block: 28px; border-top: 1px solid var(--line); font-size: 14px; }
+@container (max-width: 850px) {
+  .job-list li a { grid-template-columns: 26px minmax(0,1fr) minmax(176px, 32%) 18px; }
+  .job-open span { display: none; }
+  .job-time { grid-column: 2; grid-row: 2; font-size: 12px; }
+  .job-open { grid-column: -2; grid-row: 1; }
+  .job-search { width: 100%; }
+}
+@container (max-width: 506px) {
+  .job-filters { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .job-filters button { justify-content: space-between; font-size: 12px; gap: 3px; padding-inline: 8px; }
+  .job-list li a, .dashboard .job-list li a { grid-template-columns: 22px minmax(0,1fr) 17px; padding-inline: 0; gap: 6px 10px; }
+  .job-list .job-status { grid-column: 2; grid-row: 2; }
+  .job-time { grid-row: 3; }
+  .job-list li a > svg { align-self: start; }
+}
+
+.template-format { position: relative; isolation: isolate; display: inline-block; width: 36px; padding-top: 19px; height: 38px; text-align: center; font-size: 10px; font-weight: 800; color: var(--brand-ink); }
+.template-format svg { position: absolute; inset: 0; z-index: -1; }
+.template-format[data-format="DOCX"] { color: #355d9a; }
+.template-format[data-format="ODT"] { color: #24685f; }
+.template-library { display: grid; gap: 20px; }
+.template-library .wf-field { max-width: 480px; }
+.template-library li { display: grid; grid-template-columns: 36px minmax(0,1fr) 120px auto; align-items: center; gap: 18px; padding: 22px 4px; }
+.template-library li:last-child { border-bottom: 1px solid var(--line); }
+.template-library h2 { font-size: 17px; font-weight: 670; letter-spacing: -.025em; }
+.template-library h2 a { text-decoration: none; }
+.template-library h2 a:hover { color: var(--brand-ink); text-decoration: underline; }
+.template-library p { color: var(--muted); font-size: 14px; margin-top: 5px; }
+.template-library .wf-inline { gap: 20px; }
+@media (max-width: 760px) {
+  .template-library li { grid-template-columns: 36px minmax(0,1fr); gap: 10px 14px; }
+  .template-library li small, .template-library .wf-inline { grid-column: 2; }
+}

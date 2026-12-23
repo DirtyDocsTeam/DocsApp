@@ -4,15 +4,16 @@ import { useEffect, useState } from "react";
 import { ActionLink, Button, Panel, Screen } from "@/components/Wireframe";
 import { useDemoJobs, useWorkspaceDraft } from "../demo/DemoProvider";
 import { canCancelJob, formatDate, jobStatusLabels, processingStages, resultExpiresAt } from "../demo/demo-jobs";
+import { ServerJob } from "./ServerJob";
 import { ValidationReport } from "../workspace/ValidationReport";
 
-const processingLabels = ["Загрузка файлов", "Разбор документа", "Оформление и сборка", "Проверка результата"];
+const processingLabels = ["Подготовка исходника", "Разбор документа", "Оформление и сборка", "Проверка результата"];
 
 export function JobDetails({ id }: { id: string }) {
   const { jobs, cancelJob } = useDemoJobs();
   const { draft } = useWorkspaceDraft();
   const job = jobs.find((entry) => entry.id === id);
-  const expiresAt = job ? resultExpiresAt(job) : null;
+  const expiresAt = job && !job.server ? resultExpiresAt(job) : null;
   const [expiredResult, setExpiredResult] = useState<number | null>(null);
 
   useEffect(() => {
@@ -22,10 +23,12 @@ export function JobDetails({ id }: { id: string }) {
   }, [expiresAt]);
 
   if (!job) return (
-    <Screen title="Задание недоступно" subtitle="Демонстрационные задания хранятся в этой вкладке до обновления." back={<ActionLink href="/jobs">К документам</ActionLink>}>
+    <Screen title="Задание недоступно" subtitle="Проверьте список доступных заданий." back={<ActionLink href="/jobs">К документам</ActionLink>}>
       <Panel><ActionLink href="/" variant="primary">Создать документ</ActionLink></Panel>
     </Screen>
   );
+
+  if (job.server) return <ServerJob job={job} />;
 
   const formats = job.formats ?? [job.format];
   if (canCancelJob(job.status)) {
@@ -34,7 +37,7 @@ export function JobDetails({ id }: { id: string }) {
       <Screen title="Пробное задание" subtitle={`${job.sourceName} · ${formats.join(" и ")}`}
         back={<Button variant="text" onClick={() => cancelJob(id)}>Отменить обработку</Button>} note="Результат появится здесь автоматически">
         <Panel className="wf-job-panel" title="Ход обработки">
-          <progress className="wf-progress" value={stage + 1} max={5} aria-label="Ход обработки" />
+          <progress className="wf-progress" value={stage + 1} max={processingLabels.length} aria-label="Ход обработки" />
           <div role="status" aria-live="polite" className="wf-flow">
             {processingLabels.map((label, index) => (
               <div className="wf-row" key={label} aria-current={index === stage ? "step" : undefined}>

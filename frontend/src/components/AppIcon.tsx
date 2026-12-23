@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
 const shapes = {
+  search: <><circle cx="10.5" cy="10.5" r="6.8" /><path d="m16 16 5 5" /></>,
+  logo: <><path stroke="none" fill="var(--brand)" d="M1 4a2 2 0 0 1 2-2h6l4 4h8a2 2 0 0 1 2 2v3H1z" /><path fill="currentColor" stroke="none" d="M1 6h8l4 3h10v10a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z"/><path d="M7 13h10M7 17h6" stroke="white"/></>,
+  edit: <path d="m15 5 4 4m-14 6 12-12a2.8 2.8 0 0 1 4 4L9 19l-6 2z" />,
   brand: <path d="M8 4h7l4 4v12H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm7 0v5h4M10 13h5m-5 3h5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,

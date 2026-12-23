@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
+import { AppIcon } from "@/components/AppIcon";
+import { TemplateFormatIcon } from "./TemplateFormatIcon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ActionLink, Button, InputField, Panel, Screen, Table } from "@/components/Wireframe";
+import { ActionLink, Button, InputField, Panel, Screen } from "@/components/Wireframe";
 import { createDemoId } from "../demo/DemoProvider";
 import { useTemplateDemo } from "./TemplateDemoProvider";
 import { letterFields } from "./template-data";
@@ -62,19 +65,29 @@ export function TemplateLibrary({ adding = false }: { adding?: boolean }) {
 
   const visible = templates.filter((entry) => entry.name.toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru")));
   return (
-    <Screen title="Шаблоны" subtitle="Документы с полями для подстановки данных.">
-      <Panel>
-        <div className="wf-template-search">
-          <InputField label="Поиск" type="search" placeholder="Название шаблона" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <ActionLink href="/templates/new" variant="primary">Добавить шаблон</ActionLink>
-        </div>
-        <Table columns={["Название", "Формат", "Полей", "Изменён", ""]} rows={visible.map((entry) => [
-          entry.name, entry.format, entry.fields.length, entry.updated,
-          <ActionLink key={entry.id} href={`/templates/fill/${entry.id}`} variant="neutral">Заполнить</ActionLink>,
-        ])} />
-        {!visible.length ? <p className="wf-muted">Шаблоны не найдены.</p> : null}
-        <small>Поддерживаемые форматы шаблонов: DOCX, ODT и Markdown.</small>
-      </Panel>
+    <Screen title="Шаблоны" subtitle="Заполните один документ вручную или несколько из таблицы CSV."
+      action={<ActionLink href="/templates/new" variant="primary"><AppIcon name="plus" size={18} />Добавить шаблон</ActionLink>}>
+      <div className="template-library">
+        <InputField label="Поиск" type="search" placeholder="Название шаблона" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <ul>
+          {visible.map((entry) => (
+            <li key={entry.id}>
+              <TemplateFormatIcon format={entry.format} />
+              <div>
+                <h2><Link href={`/templates/fill/${entry.id}`}>{entry.name}</Link></h2>
+                <p>{entry.fields.join(" · ") || "Нет полей для подстановки"}</p>
+              </div>
+              <small>{entry.updated}</small>
+              <div className="wf-inline">
+                <ActionLink href={`/templates/batch/${entry.id}`}>Из CSV</ActionLink>
+                <ActionLink variant="neutral" href={`/templates/fill/${entry.id}`}>Заполнить</ActionLink>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {!visible.length ? <p role="status">Шаблоны не найдены.</p> : null}
+        <small>Шаблоны DOCX, ODT и Markdown доступны до перезагрузки вкладки.</small>
+      </div>
     </Screen>
   );
 }

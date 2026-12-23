@@ -1,7 +1,7 @@
 import { ActionLink } from "@/components/Wireframe";
 
 const sections = [
-  ["/jobs", "Документы"], ["/account", "API-токены"], ["/privacy", "Конфиденциальность"],
+  ["/jobs", "Задания"], ["/account", "Профиль"], ["/privacy", "Конфиденциальность"],
 ] as const;
 
 export function AccountTabs({ current }: { current: typeof sections[number][0] }) {

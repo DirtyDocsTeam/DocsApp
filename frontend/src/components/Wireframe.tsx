@@ -30,17 +30,15 @@ export function Screen({ title, subtitle, children, back, action, note, classNam
 }) {
   return (
     <div className={`wf-screen ${className}`}>
-      <div className="wf-heading">
-        <h1>{title}</h1>
-        {subtitle ? <p>{subtitle}</p> : null}
-      </div>
-      <div className="wf-work">{children}</div>
-      {back || action || note ? (
-        <div className="wf-footer">
-          {back}
-          <div className="wf-footer-end">{note ? <small>{note}</small> : null}{action}</div>
+      <div className="wf-page-header">
+        <div className="wf-heading">
+          <h1>{title}</h1>
+          {subtitle ? <p>{subtitle}</p> : null}
         </div>
-      ) : null}
+        {back || action ? <div className="wf-page-actions">{back}{action}</div> : null}
+      </div>
+      {note ? <p className="wf-page-note">{note}</p> : null}
+      <div className="wf-work">{children}</div>
     </div>
   );
 }
@@ -54,7 +52,7 @@ export function Table({ columns, rows }: { columns: string[]; rows: ReactNode[][
     <div className="wf-table-wrap" tabIndex={0} role="region" aria-label={columns.filter(Boolean).join(", ")}>
       <table className="wf-table">
         <thead><tr>{columns.map((column, index) => <th scope="col" key={index}>{column || <span className="visually-hidden">Действия</span>}</th>)}</tr></thead>
-        <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column} data-column={columns[column]}>{cell}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );

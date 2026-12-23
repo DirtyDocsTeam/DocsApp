@@ -6,6 +6,7 @@ import { DemoProvider } from "@/features/demo/DemoProvider";
 import { TemplateDemoProvider } from "@/features/templates/TemplateDemoProvider";
 import "./globals.css";
 import "./wireframes.css";
+import "./lists.css";
 
 export const metadata: Metadata = {
   title: { default: "DirtyDocs", template: "%s — DirtyDocs" },
@@ -22,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <header className="wf-header">
               <div className="wf-header-inner">
                 <Link href="/" className="wf-brand">
-                  <span className="wf-brand-icon"><AppIcon name="brand" size={22} /></span>
+                  <AppIcon name="logo" size={33} />
                   <span>Dirty<span className="wf-brand-accent">Docs</span></span>
                 </Link>
                 <AppNavigation />

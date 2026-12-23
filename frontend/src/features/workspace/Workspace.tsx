@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useDeferredValue, useMemo, useRef, useState, useTransition } from "react";
+import { useConversion } from "./useConversion";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { useDemoJobs, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
+import { useDemoIdentity, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
 import { DocumentPreview } from "./DocumentPreview";
 import { DownloadMarkdown } from "./DownloadMarkdown";
 import { checkMarkdown } from "./markdown";
@@ -19,22 +19,22 @@ function displaySize(size: number) {
 }
 
 export function Workspace() {
-  const router = useRouter();
-  const { createJob } = useDemoJobs();
   const { themes } = useDemoThemes();
+  const { signedIn } = useDemoIdentity();
   const { draft, setDraft } = useWorkspaceDraft();
-  const { source, sourceName, attachments, themeId, format } = draft;
+  const { source, sourceName, attachments, themeId } = draft;
   const [showReport, setShowReport] = useState(false);
   const [sourceError, setSourceError] = useState("");
   const [attachmentError, setAttachmentError] = useState("");
   const { load, error: uploadError, reading, reset: resetUpload } = useMarkdownFile();
-  const [submitting, startNavigation] = useTransition();
   const sourceInput = useRef<HTMLInputElement>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const deferredSource = useDeferredValue(source);
   const findings = useMemo(() => checkMarkdown(deferredSource), [deferredSource]);
   const theme = themes.find(({ id }) => id === themeId) ?? themes[0];
+
+  const conversion = useConversion(theme);
 
   function replaceSource(text: string, name: string) {
     resetUpload();
@@ -46,7 +46,7 @@ export function Workspace() {
     const next = new Map(attachments.map((file) => [file.id, file]));
     for (const file of files) {
       const id = JSON.stringify([file.name, file.size, file.lastModified]);
-      next.set(id, { id, name: file.name, size: file.size });
+      next.set(id, { id, file, name: file.name, size: file.size });
     }
     const selected = Array.from(next.values());
     if (selected.reduce((total, file) => total + file.size, 0) > attachmentsLimit) {
@@ -68,32 +68,25 @@ export function Workspace() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (reading || submitting) return;
+    if (reading || conversion.submitting) return;
     if (!source.trim() || new Blob([source]).size > markdownLimit) {
       setSourceError("Добавьте Markdown объёмом до 10 МБ.");
       editor.current?.focus();
       return;
     }
-    const id = createJob({
-      sourceName,
-      attachmentCount: attachments.length,
-      themeName: theme.name,
-      format,
-      findings: deferredSource === source ? findings : checkMarkdown(source),
-    });
-    startNavigation(() => router.push(`/jobs/${id}`));
+    conversion.submit();
   }
 
   return (
     <>
       <div className="page-heading">
         <div>
-          <h1>Оформление документа</h1>
-          <p>Подготовьте Markdown, выберите тему и формат результата.</p>
+          <h1>Редактор Markdown</h1>
+          <p>{sourceName}</p>
         </div>
         <div className="wf-inline">
           <DownloadMarkdown source={source} name={sourceName} />
-          <Link className="button" href="/create/settings">К настройкам <span aria-hidden="true">→</span></Link>
+          <Link className="button" href="/create/settings">Настройки документа</Link>
         </div>
       </div>
 
@@ -101,7 +94,7 @@ export function Workspace() {
         <div className="workspace-grid">
           <section className="panel" aria-labelledby="source-title">
             <div className="panel-header">
-              <h2 id="source-title">Исходник</h2>
+              <h2 id="source-title">Исходный текст</h2>
               <button className="button button-small" type="button" onClick={() => sourceInput.current?.click()}>
                 Открыть .md
               </button>
@@ -121,12 +114,7 @@ export function Workspace() {
               />
             </div>
             <div className="panel-body source-body">
-              <div className="field-heading">
-                <label htmlFor="markdown">Markdown</label>
-                <button className="text-button" type="button" onClick={() => replaceSource(initialDraft.source, initialDraft.sourceName)}>
-                  Загрузить пример
-                </button>
-              </div>
+              <label className="visually-hidden" htmlFor="markdown">Markdown</label>
               <textarea
                 id="markdown"
                 className="markdown-editor"
@@ -137,7 +125,12 @@ export function Workspace() {
                 aria-describedby="source-name"
                 onChange={(event) => replaceSource(event.target.value, sourceName)}
               />
-              <p className="field-note" id="source-name">{sourceName} · до 10 МБ</p>
+              <div className="field-heading">
+                <p className="field-note" id="source-name">До 10 МБ</p>
+                <button className="text-button" type="button" onClick={() => replaceSource(initialDraft.source, initialDraft.sourceName)}>
+                  Загрузить пример
+                </button>
+              </div>
               {reading ? <p role="status">Читаем файл…</p> : null}
               {sourceError || uploadError ? <p className="field-error" role="alert">{sourceError || uploadError}</p> : null}
             </div>
@@ -184,7 +177,7 @@ export function Workspace() {
           </section>
 
           <section className="panel" aria-labelledby="preview-title">
-            <div className="panel-header"><h2 id="preview-title">Просмотр документа</h2></div>
+            <h2 className="visually-hidden" id="preview-title">Просмотр документа</h2>
             <div className="segmented" role="group" aria-label="Вид просмотра">
               <button type="button" aria-pressed={!showReport} onClick={() => setShowReport(false)}>Предпросмотр</button>
               <button type="button" aria-pressed={showReport} onClick={() => setShowReport(true)}>
@@ -203,10 +196,10 @@ export function Workspace() {
         </div>
 
         <section className="panel settings-panel" aria-labelledby="settings-title">
-          <div className="panel-header"><h2 id="settings-title">Параметры задания</h2></div>
+          <h2 className="visually-hidden" id="settings-title">Параметры задания</h2>
           <div className="settings-fields panel-body">
             <label className="field">
-              Тема
+              Стиль оформления
               <select value={theme.id} onChange={(event) => {
                 const themeId = event.target.value;
                 setDraft((current) => ({ ...current, themeId }));
@@ -215,17 +208,22 @@ export function Workspace() {
               </select>
             </label>
             <label className="field">
-              Формат результата
-              <select value={format} onChange={(event) => {
-                const format = event.target.value === "PDF" ? "PDF" : "DOCX";
-                setDraft((current) => ({ ...current, format, formats: [format] }));
+              {signedIn ? "Формат результата" : "Форматы пробного задания"}
+              <select value={conversion.formats.join(" + ")} onChange={(event) => {
+                const choice = event.target.value;
+                const format = choice === "PDF" ? "PDF" : "DOCX";
+                setDraft((current) => ({ ...current, format, formats: choice === "DOCX + PDF" ? ["DOCX", "PDF"] : [format] }));
               }}>
+                {!conversion.formats.length ? <option value="" disabled>Выберите формат</option> : null}
+                {!signedIn ? <option>DOCX + PDF</option> : null}
                 <option value="DOCX">DOCX</option>
                 <option value="PDF">PDF</option>
               </select>
             </label>
-            <button className="button button-primary" type="submit" disabled={reading || submitting}>Пробное задание</button>
+            <button className="button button-primary" type="submit" disabled={reading || conversion.submitting || Boolean(conversion.unavailable)}>{conversion.label}</button>
           </div>
+          {conversion.note ? <p className="panel-body wf-muted">{conversion.note}</p> : null}
+          {conversion.error ? <p className="panel-body" role="alert">{conversion.error}</p> : null}
         </section>
       </form>
     </>

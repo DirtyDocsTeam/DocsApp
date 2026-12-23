@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActionLink, Button, InputField, Panel, Screen } from "@/components/Wireframe";
-import { createDemoId, useDemoThemes } from "../demo/DemoProvider";
+import { ServerThemes } from "./ServerThemes";
+import { useDemoIdentity, createDemoId, useDemoThemes } from "../demo/DemoProvider";
 
 const recognized = [
   ["Раздел", "Заголовок 1"], ["Подраздел", "Заголовок 2"], ["Обычный", "Основной текст"], ["Название рисунка", "Подпись рисунка"],
@@ -11,9 +12,12 @@ const recognized = [
 
 export function StyleExtraction() {
   const router = useRouter();
+  const { server } = useDemoIdentity();
   const { styleSourceName, setThemes } = useDemoThemes();
   const [name, setName] = useState("Стиль из образца");
   const [roles, setRoles] = useState<Record<string, string>>(() => Object.fromEntries(recognized));
+
+  if (server.workspace) return <ServerThemes themes={server.workspace.themes} refresh={server.refresh} />;
 
   return (
     <Screen title="Проверьте распознанные стили" subtitle={`${styleSourceName} · демонстрационный результат извлечения`}

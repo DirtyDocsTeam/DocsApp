@@ -1,17 +1,19 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { initialCollections, initialJobs, initialThemes, initialTokens } from "./demo-data";
-import type { DemoToken, Theme, ThemeCollection } from "./demo-data";
+import { initialCollections, initialJobs, initialThemes } from "./demo-data";
+import type { Theme, ThemeCollection } from "./demo-data";
 import { advanceDemoJob, canCancelJob } from "./demo-jobs";
 import type { DemoJob, JobInput } from "./demo-jobs";
+import { useServerWorkspace } from "../api/useServerWorkspace";
+import { requestConversion } from "../api/jobs";
 import { initialDraft } from "../workspace/workspace-draft";
 import type { WorkspaceDraft } from "../workspace/workspace-draft";
 
 type DemoJobsState = {
   jobs: DemoJob[];
-  createJob: (input: JobInput) => string;
+  createJob: (input: JobInput, draft: WorkspaceDraft, themeId: string) => Promise<string>;
   cancelJob: (id: string) => void;
   clearFiles: () => void;
 };
@@ -27,17 +29,13 @@ type DemoThemesState = {
 
 const DemoJobsContext = createContext<DemoJobsState | null>(null);
 const DemoThemesContext = createContext<DemoThemesState | null>(null);
-const DemoTokensContext = createContext<{
-  tokens: DemoToken[];
-  setTokens: Dispatch<SetStateAction<DemoToken[]>>;
-} | null>(null);
 const WorkspaceDraftContext = createContext<{
   draft: WorkspaceDraft;
   setDraft: Dispatch<SetStateAction<WorkspaceDraft>>;
 } | null>(null);
 const DemoIdentityContext = createContext<{
   signedIn: boolean;
-  setSignedIn: Dispatch<SetStateAction<boolean>>;
+  server: ReturnType<typeof useServerWorkspace>;
 } | null>(null);
 const ValidationDraftContext = createContext<{
   validation: { fileName: string; themeId: string };
@@ -49,13 +47,20 @@ export function createDemoId() {
 }
 
 export function DemoProvider({ children }: { children: ReactNode }) {
-  const [jobs, setJobs] = useState(initialJobs);
+  const server = useServerWorkspace();
+  if (server.phase === "loading") return <p className="wf-screen" role="status">Открываем рабочую область…</p>;
+  return <WorkspaceProvider key={server.workspace?.id ?? "local"} server={server}>{children}</WorkspaceProvider>;
+}
+
+function WorkspaceProvider({ server, children }: { server: ReturnType<typeof useServerWorkspace>; children: ReactNode }) {
+  const { workspace, refresh, setWorkspace } = server;
+  const signedIn = Boolean(workspace);
+  const retry = useRef<{ draft: WorkspaceDraft; themeId: string; key: string } | null>(null);
+  const [jobs, setJobs] = useState(signedIn ? [] : initialJobs);
   const [themes, setThemes] = useState(initialThemes);
   const [collections, setCollections] = useState(initialCollections);
   const [styleSourceName, setStyleSourceName] = useState("reference.docx");
-  const [tokens, setTokens] = useState(initialTokens);
   const [draft, setDraft] = useState(initialDraft);
-  const [signedIn, setSignedIn] = useState(false);
   const [validation, setValidation] = useState({ fileName: "", themeId: "" });
   const hasRunningJob = jobs.some((job) => job.simulate);
 
@@ -72,8 +77,20 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }, [hasRunningJob]);
 
   const jobsState = useMemo<DemoJobsState>(() => ({
-    jobs,
-    createJob(input) {
+    jobs: workspace?.jobs ?? jobs,
+    async createJob(input, document, themeId) {
+      if (workspace) {
+        if (retry.current?.draft !== document || retry.current.themeId !== themeId) {
+          retry.current = { draft: document, themeId, key: createDemoId() };
+        }
+        const job = await requestConversion(document, themeId, retry.current.key);
+        retry.current = null;
+        setWorkspace((current) => current && current.id === workspace.id ? {
+          ...current, jobs: [job, ...current.jobs.filter(({ id }) => id !== job.id)],
+        } : current);
+        void refresh();
+        return job.id;
+      }
       const id = createDemoId();
       const now = Date.now();
       setJobs((current) => [{
@@ -95,28 +112,40 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     },
     clearFiles() {
       setJobs((current) => current.map((job) => ({ ...job, filesRemoved: true })));
-      setDraft(initialDraft);
+      retry.current = null;
+      setDraft({ ...initialDraft, source: "", sourceName: "document.md" });
       setValidation({ fileName: "", themeId: "" });
     },
-  }), [jobs]);
+  }), [jobs, workspace, refresh, setWorkspace]);
 
   const themesState = useMemo(
-    () => ({ themes, setThemes, collections, setCollections, styleSourceName, setStyleSourceName }),
-    [themes, collections, styleSourceName],
+    () => ({
+      themes: workspace ? workspace.themes.length ? workspace.themes : initialThemes.filter(({ id }) => id === "standard") : themes,
+      collections: workspace?.collections ?? collections,
+      setThemes, setCollections, styleSourceName, setStyleSourceName,
+    }),
+    [themes, collections, styleSourceName, workspace],
   );
-  const tokensState = useMemo(() => ({ tokens, setTokens }), [tokens]);
   const draftState = useMemo(() => ({ draft, setDraft }), [draft]);
+
+  if (workspace && server.phase === "offline") {
+    return <div className="wf-shell">
+      <div className="wf-screen">
+        <h1>Связь с сервером прервалась</h1>
+        <p role="alert">Черновик сохранён во вкладке. Повторите подключение без перезагрузки страницы.</p>
+        <button className="wf-button wf-primary wf-self" onClick={() => void refresh()}>Подключиться снова</button>
+      </div>
+    </div>;
+  }
 
   return (
     <DemoJobsContext.Provider value={jobsState}>
       <DemoThemesContext.Provider value={themesState}>
-        <DemoTokensContext.Provider value={tokensState}>
-          <WorkspaceDraftContext.Provider value={draftState}>
-            <DemoIdentityContext.Provider value={{ signedIn, setSignedIn }}>
-              <ValidationDraftContext.Provider value={{ validation, setValidation }}>{children}</ValidationDraftContext.Provider>
-            </DemoIdentityContext.Provider>
-          </WorkspaceDraftContext.Provider>
-        </DemoTokensContext.Provider>
+        <WorkspaceDraftContext.Provider value={draftState}>
+          <DemoIdentityContext.Provider value={{ signedIn, server }}>
+            <ValidationDraftContext.Provider value={{ validation, setValidation }}>{children}</ValidationDraftContext.Provider>
+          </DemoIdentityContext.Provider>
+        </WorkspaceDraftContext.Provider>
       </DemoThemesContext.Provider>
     </DemoJobsContext.Provider>
   );
@@ -130,12 +159,6 @@ export function useDemoJobs() {
 
 export function useDemoThemes() {
   const state = useContext(DemoThemesContext);
-  if (!state) throw new Error("DemoProvider is missing");
-  return state;
-}
-
-export function useDemoTokens() {
-  const state = useContext(DemoTokensContext);
   if (!state) throw new Error("DemoProvider is missing");
   return state;
 }

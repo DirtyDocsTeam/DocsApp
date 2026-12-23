@@ -3,13 +3,16 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActionLink, Button, InputField, Panel, Screen, Table } from "@/components/Wireframe";
-import { createDemoId, useDemoThemes } from "../demo/DemoProvider";
+import { ServerThemes } from "./ServerThemes";
+import { useDemoIdentity, createDemoId, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
 
 const filters = ["Все", "Системные", "Мои"];
 
 export function ThemeLibrary() {
   const { themes, setThemes, setStyleSourceName } = useDemoThemes();
   const router = useRouter();
+  const { draft, setDraft } = useWorkspaceDraft();
+  const { server } = useDemoIdentity();
   const importFile = useRef<HTMLInputElement>(null);
   const docxFile = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState("Все");
@@ -49,24 +52,35 @@ export function ThemeLibrary() {
     }
   }
 
+  if (server.workspace) return <ServerThemes themes={server.workspace.themes} refresh={server.refresh} />;
+
   return (
-    <Screen title="Стили" subtitle="Оформление документа и правила проверки."
+    <Screen title="Стили оформления" subtitle="Выберите стиль для текущего документа или настройте свой."
       back={<ActionLink href="/collections">Коллекции стилей</ActionLink>} action={<ActionLink href="/styles/new" variant="primary">Создать стиль</ActionLink>}>
-      <div className="wf-split">
+      <div className="wf-split style-library">
         <Panel>
           <div className="wf-tabs" aria-label="Источник стиля">{filters.map((label) => (
             <Button variant="tab" key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</Button>
           ))}</div>
           <InputField label="Поиск" type="search" placeholder="Название стиля" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <Table columns={["Название", "Источник / версия", ""]} rows={visible.map((theme) => [
-            theme.name, `${theme.system ? "Системный" : "Мой"} · ${theme.version ?? "v1"}`,
-            <ActionLink key={theme.id} href={`/styles/${theme.system ? "copy" : "edit"}/${theme.id}`}>{theme.system ? "Создать копию" : "Изменить"}</ActionLink>,
+          <Table columns={["Стиль", "Страница", ""]} rows={visible.map((theme) => [
+            <div key={theme.id} className="theme-name">
+              <strong>{theme.name}</strong>
+              <small>{theme.system ? "Системный" : "Личный"} · {theme.version ?? "v1"}</small>
+            </div>,
+            theme.format,
+            <div key={theme.id} className="wf-inline">
+              <ActionLink href={`/styles/${theme.system ? "copy" : "edit"}/${theme.id}`}>{theme.system ? "Создать копию" : "Изменить"}</ActionLink>
+              <Button variant="tab" aria-pressed={draft.themeId === theme.id} onClick={() => setDraft((current) => ({ ...current, themeId: theme.id }))}>
+                {draft.themeId === theme.id ? "Выбран" : "Выбрать"}
+              </Button>
+            </div>,
           ])} />
           {!visible.length ? <p className="wf-muted">Стили не найдены.</p> : null}
         </Panel>
-        <Panel title="Добавить стиль">
+        <Panel title="Импорт стиля">
           <div className="wf-drop wf-import">
-            <h3>Из файла настроек</h3><p className="wf-muted">JSON или YAML</p>
+            <h3>Настройки JSON или YAML</h3><p className="wf-muted">Файл до 1 МБ</p>
             <Button onClick={() => importFile.current?.click()}>Выбрать файл</Button>
             <input ref={importFile} hidden type="file" accept=".json,.yaml,.yml" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -77,7 +91,7 @@ export function ThemeLibrary() {
           {error ? <p role="alert">{error}</p> : null}
           <hr className="wf-rule" />
           <h2>Из готового документа</h2>
-          <p className="wf-muted">Извлечь оформление из DOCX и проверить распознанные стили.</p>
+          <p className="wf-muted">Посмотрите пример распознавания стилей по образцу DOCX.</p>
           <div><Button onClick={() => docxFile.current?.click()}>Выбрать DOCX</Button></div>
           <input ref={docxFile} hidden type="file" accept=".docx" onChange={(event) => {
             const file = event.target.files?.[0];

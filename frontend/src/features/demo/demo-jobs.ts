@@ -1,7 +1,8 @@
-export type OutputFormat = "DOCX" | "PDF";
+export type OutputFormat = "DOCX" | "PDF" | "ODT";
 
 export type JobStatus =
   | "WAITING_FOR_MEDIA"
+  | "PROCESSING"
   | "QUEUED"
   | "PARSING"
   | "RENDERING"
@@ -35,10 +36,12 @@ export type DemoJob = JobInput & {
   statusChangedAt: number;
   simulate: boolean;
   filesRemoved?: boolean;
+  server?: { results: number; missing?: number };
 };
 
 export const jobStatusLabels: Record<JobStatus, string> = {
   WAITING_FOR_MEDIA: "Ожидает файлы",
+  PROCESSING: "В обработке",
   QUEUED: "В очереди",
   PARSING: "Разбор Markdown",
   RENDERING: "Применение темы",
@@ -68,7 +71,7 @@ export function formatDate(timestamp: number) {
 }
 
 export function canCancelJob(status: JobStatus) {
-  return status === "WAITING_FOR_MEDIA" || processingStages.includes(status);
+  return status === "PROCESSING" || status === "WAITING_FOR_MEDIA" || processingStages.includes(status);
 }
 
 function completionStatus(findings: Finding[]): JobStatus {

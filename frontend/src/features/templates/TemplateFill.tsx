@@ -37,13 +37,13 @@ export function TemplateFill({ id, batch = false }: { id?: string; batch?: boole
   }
 
   return (
-    <Screen title={batch ? "Создать несколько документов" : "Создать документ по шаблону"}
-      subtitle={batch ? `${template.name} · одна строка таблицы — один документ` : `${template.name} · ${template.format} · Полей: ${template.fields.length}`}
-      back={batch ? <ActionLink href={templateLink}>Назад к шаблону</ActionLink> : <div className="wf-inline">
+    <Screen title={template.name}
+      subtitle={batch ? "Одна строка CSV — один документ" : `Шаблон ${template.format} · Полей — ${template.fields.length}`}
+      back={batch ? <ActionLink href="/templates">Все шаблоны</ActionLink> : <div className="wf-inline">
         {["DOCX", "PDF"].map((format) => <CheckboxField key={format} label={format} checked={formats.includes(format)} onChange={(event) => setFormats(event.target.checked ? [...formats, format].sort() : formats.filter((item) => item !== format))} />)}
       </div>}
       action={<Button variant="primary" type={batch ? "button" : "submit"} form={batch ? undefined : "template-fields"} disabled={!formats.length || (batch && !rowCount)} onClick={batch ? submit : undefined}>
-        {batch ? `Создать ${rowCount} документа` : "Создать документ"}
+        {batch ? `Проверить строки (${rowCount})` : "Проверить заполнение"}
       </Button>}>
       <div className="wf-layout-tabs">
         <nav className="wf-tabs" aria-label="Заполнение шаблона"><ActionLink href={templateLink} variant="tab" current={!batch}>Один документ</ActionLink><ActionLink href={batchLink} variant="tab" current={batch}>Несколько документов</ActionLink></nav>
@@ -75,7 +75,7 @@ export function TemplateFill({ id, batch = false }: { id?: string; batch?: boole
             <SelectField label="Форматы" value={formats.join(" + ")} onChange={(event) => setFormats(event.target.value.split(" + "))}><option>DOCX + PDF</option><option>DOCX</option><option>PDF</option></SelectField>
             <SelectField label="Имя файла" value={nameColumn} onChange={(event) => setNameColumn(Number(event.target.value))}>{headers.map((header, index) => <option value={index} key={index}>{header}</option>)}</SelectField>
             <CheckboxField label="Объединить документы" checked={merged} onChange={(event) => setMerged(event.target.checked)} />
-            <div className="wf-note"><strong>Документов: {rowCount} · Файлов: {merged ? formats.length : rowCount * formats.length}</strong><small>Один общий файл каждого выбранного формата.</small></div>
+            <div className="wf-note"><strong>Документов: {rowCount} · Файлов: {merged ? formats.length : rowCount * formats.length}</strong><small>{merged ? "По одному общему файлу каждого формата." : "Отдельные файлы для каждой строки таблицы."}</small></div>
           </Panel>
         </div> : <div className="wf-split wf-template-fill">
           <Panel title="Поля документа">
@@ -85,6 +85,7 @@ export function TemplateFill({ id, batch = false }: { id?: string; batch?: boole
                 setValues((current) => current.map((text, position) => position === index ? value : text));
               }} />)}
             </form>
+            {!formats.length ? <p role="alert">Выберите DOCX или PDF для проверки заполнения.</p> : null}
           </Panel>
           <Panel className="wf-template-preview">
             <article className="wf-paper wf-flow">

@@ -2,7 +2,7 @@ import { defaultThemeId } from "../demo/demo-data";
 import type { OutputFormat } from "../demo/demo-jobs";
 import { exampleMarkdown } from "./markdown";
 
-export type Attachment = { id: string; name: string; size: number };
+export type Attachment = { id: string; name: string; size: number; file: File };
 
 export type WorkspaceDraft = {
   source: string;

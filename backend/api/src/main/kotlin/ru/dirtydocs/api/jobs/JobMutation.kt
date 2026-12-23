@@ -27,6 +27,7 @@ import ru.dirtydocs.api.subscriptions.JobStatusChange
 import ru.dirtydocs.api.themes.ThemeProjections
 import ru.dirtydocs.data.ProjectionContext
 import ru.dirtydocs.data.Selection
+import ru.dirtydocs.data.toSelection
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.security.MessageDigest
@@ -128,7 +129,7 @@ class JobMutation(
         availableMedia.forEach { (hash, mediaId) ->
             leases.touch(requireNotNull(mediaId), if (hash == input.primaryMediaHash) primaryRetention else attachmentRetention)
         }
-        val job = JobProjections.REQUEST.select(env, context).fetchById(dsl, jobId)
+        val job = JobProjections.createdJob(env.selectionSet.toSelection(), context).fetchById(dsl, jobId)
             ?: error("Created job is not visible to its owner")
         events.publishJob(viewerId, JobStatusChange(job.id, job.status, job.updatedAt))
         execution.dispatch()

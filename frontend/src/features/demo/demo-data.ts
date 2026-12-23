@@ -22,18 +22,6 @@ export type ThemeCollection = {
   themeIds: string[];
 };
 
-export type DemoToken = {
-  id: string;
-  name: string;
-  jobs: "read" | "edit";
-  themes: "read" | "edit";
-  revoked: boolean;
-};
-
-export const initialTokens: DemoToken[] = [
-  { id: "sample-ci", name: "CI / сборка документации", jobs: "edit", themes: "read", revoked: false },
-];
-
 export const defaultThemeId = "department";
 
 export const initialThemes: Theme[] = [

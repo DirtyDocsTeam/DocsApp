@@ -1,23 +1,22 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
+import { useConversion } from "./useConversion";
 import { AppIcon } from "@/components/AppIcon";
 import { ActionLink, Button, CheckboxField, Panel, Screen, SelectField } from "@/components/Wireframe";
 import type { Theme } from "../demo/demo-data";
-import { useDemoJobs, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
+import { useDemoIdentity, useDemoThemes, useWorkspaceDraft } from "../demo/DemoProvider";
 import { DocumentPreview, documentFonts, documentSizes, documentSpacings, getDocumentTypography } from "./DocumentPreview";
 import { DownloadMarkdown } from "./DownloadMarkdown";
 import { checkMarkdown, readPreview } from "./markdown";
 import { markdownLimit } from "./useMarkdownFile";
 
 export function ConversionPreview() {
-  const router = useRouter();
   const { draft, setDraft } = useWorkspaceDraft();
+  const { signedIn } = useDemoIdentity();
   const { themes } = useDemoThemes();
-  const { createJob } = useDemoJobs();
   const [structure, setStructure] = useState(true);
   const [formatting, setFormatting] = useState(true);
   const [section, setSection] = useState<number | null>(null);
@@ -25,11 +24,10 @@ export function ConversionPreview() {
   const [typography, setTypography] = useState<{ font?: string; size?: string; spacing?: string }>({});
   const [numbered, setNumbered] = useState(true);
   const [printDocument, setPrintDocument] = useState<{ source: string; theme: Theme; style: CSSProperties } | null>(null);
-  const [submitting, navigate] = useTransition();
   const source = useDeferredValue(draft.source);
   const theme = themes.find(({ id }) => id === draft.themeId) ?? themes[0];
   const { font, size, spacing } = { ...getDocumentTypography(theme), ...typography };
-  const formats = draft.formats ?? [draft.format];
+  const { submit, submitting, label, error, note, formats, unavailable } = useConversion(theme);
   const headings = useMemo(() => readPreview(source).blocks.filter((block) => block.type === "heading"), [source]);
   const findings = useMemo(() => checkMarkdown(source), [source]);
   const errors = findings.filter(({ severity }) => severity === "error").length;
@@ -53,22 +51,15 @@ export function ConversionPreview() {
     window.print();
   }
 
-  function submit() {
-    if (submitting || !canSubmit) return;
-    const id = createJob({
-      sourceName: draft.sourceName, attachmentCount: draft.attachments.length, themeName: theme.name,
-      format: formats[0], formats, findings: checkMarkdown(draft.source),
-    });
-    navigate(() => router.push(`/jobs/${id}`));
-  }
 
   return (
     <>
     <Screen title="Предпросмотр" subtitle={`${draft.sourceName} · ${theme.name}${theme.version ? `, ${theme.version}` : ""}`}
+      note={error ? <span role="alert">{error}</span> : note}
       back={<ActionLink href="/create/settings">К настройкам</ActionLink>}
       action={<div className="wf-inline">
         <DownloadMarkdown source={draft.source} name={draft.sourceName} />
-        <Button onClick={submit} disabled={submitting || !canSubmit}>Пробное задание</Button>
+        <Button onClick={submit} disabled={submitting || !canSubmit || Boolean(unavailable)}>{label}</Button>
         <Button variant="primary" onClick={print} disabled={!canExport}>Печать / PDF</Button>
       </div>}>
       <div className="wf-preview-grid" style={{ gridTemplateColumns: `${structure ? "minmax(168px, 220fr)" : "52px"} minmax(0, 792fr) ${formatting ? "minmax(240px, 300fr)" : "52px"}` }}>
@@ -87,7 +78,7 @@ export function ConversionPreview() {
             ))}</ul>
             <hr className="wf-rule" />
             <small>Ошибок: {errors} · Предупреждений: {findings.length - errors}</small>
-            {errors ? <div><ActionLink href="/create/errors">Показать ошибки</ActionLink></div> : null}
+            {findings.length ? <div><ActionLink href="/create/errors">Показать замечания</ActionLink></div> : null}
           </> : null}
         </Panel>
         <Panel className="wf-preview-canvas">
@@ -126,8 +117,13 @@ export function ConversionPreview() {
               <SelectField label="Интервал" value={spacing} onChange={(event) => setTypography({ ...typography, spacing: event.target.value })}>{documentSpacings.map((value) => <option key={value} value={value}>{value.replace(".", ",")}</option>)}</SelectField>
             </div>
             <CheckboxField label="Нумеровать разделы в структуре" checked={numbered} onChange={(event) => setNumbered(event.target.checked)} />
-            <div><ActionLink href={`/styles/edit/${encodeURIComponent(theme.id)}`}>Параметры стиля</ActionLink></div>
-            <div><ActionLink href="/styles/new">Сохранить как новый стиль</ActionLink></div>
+            {signedIn ? <div className="wf-flow">
+              <small>Предпросмотр использует локальное оформление. Сервер применит выбранный стиль при обработке.</small>
+              <ActionLink href="/themes">Стили сервера</ActionLink>
+            </div> : <>
+              <div><ActionLink href={`/styles/edit/${encodeURIComponent(theme.id)}`}>Параметры стиля</ActionLink></div>
+              <div><ActionLink href="/styles/new">Создать стиль</ActionLink></div>
+            </>}
           </> : null}
         </Panel>
       </div>

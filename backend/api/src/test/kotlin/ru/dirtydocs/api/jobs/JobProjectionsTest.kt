@@ -12,6 +12,13 @@ class JobProjectionsTest {
     private val dsl = DSL.using(SQLDialect.POSTGRES)
 
     @Test
+    fun createJobProjectsOnlyTheNestedJobAndEventFields() {
+        val result = Selection(mapOf("job" to Selection.of("id", "outputType"), "missingMediaHashes" to Selection()))
+        val fields = JobProjections.createdJob(result, context).fields.map { it.name }
+        assertTrue(fields.containsAll(listOf("external_id", "output_type", "status", "updated_at")))
+    }
+
+    @Test
     fun jobMediaIsCorrelatedWithItsRequest() {
         val projection = JobProjections.REQUEST.compile(
             Selection(mapOf("media" to Selection.of("path"))),
