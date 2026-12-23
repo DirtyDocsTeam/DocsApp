@@ -13,9 +13,11 @@ import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.jooq.impl.DSL
 import ru.dirtydocs.api.auth.ApiTokenAccessAuthorizer
+import ru.dirtydocs.api.generated.jooq.tables.references.JOB_EVENTS
 import ru.dirtydocs.api.generated.jooq.tables.references.JOB_MEDIA
 import ru.dirtydocs.api.generated.jooq.tables.references.JOB_REQUEST
 import ru.dirtydocs.api.generated.jooq.tables.references.MEDIA
+import ru.dirtydocs.api.jobs.events.JobEventAction
 import ru.dirtydocs.api.jobs.requests.JobRequest
 import ru.dirtydocs.api.jobs.requests.JobStatus
 import ru.dirtydocs.api.jobs.worker.JobExecutionService
@@ -86,6 +88,11 @@ class JobMutation(
                 .returning(JOB_REQUEST.ID)
                 .fetchOne(JOB_REQUEST.ID)
                 ?: error("Job creation did not return an id")
+            tx.insertInto(JOB_EVENTS)
+                .set(JOB_EVENTS.JOB_ID, createdId)
+                .set(JOB_EVENTS.ACTION, JobEventAction.CREATE_JOB.dbValue)
+                .set(JOB_EVENTS.DATA, JSONB.valueOf("{}"))
+                .execute()
             hashes.forEach { hash ->
                 val role = if (hash == input.primaryMediaHash) PRIMARY else ATTACHMENT
                 val mediaId = cachedMedia[hash]
@@ -124,6 +131,7 @@ class JobMutation(
         val job = JobProjections.REQUEST.select(env, context).fetchById(dsl, jobId)
             ?: error("Created job is not visible to its owner")
         events.publishJob(viewerId, JobStatusChange(job.id, job.status, job.updatedAt))
+        execution.dispatch()
         return CreateJobResult(job, hashes.filterNot(availableMedia::containsKey))
     }
 
@@ -132,22 +140,51 @@ class JobMutation(
     fun deleteJob(externalId: String): Boolean {
         tokenAccess.requireDelete { it.jobs }
         val owner = JOB_REQUEST.EXTERNAL_ID.eq(externalId).and(JOB_REQUEST.USER_ID.eq(requireViewer()))
-        val cancelled = dsl.update(JOB_REQUEST)
-            .set(deletedAt, OffsetDateTime.now())
-            .set(JOB_REQUEST.STATUS, JobStatus.CANCELLED.dbValue)
-            .where(owner.and(deletedAt.isNull).and(JOB_REQUEST.STATUS.notIn(terminalStatuses)))
-            .returning(JOB_REQUEST.ID)
-            .fetchOne(JOB_REQUEST.ID)
+        val now = OffsetDateTime.now()
+
+        // Select the delivery key and cancel the row under the same row lock.
+        // PostgreSQL RETURNING returns the new row, so it cannot return the key
+        // that this update is about to clear.
+        val cancelled = dsl.transactionResult { configuration ->
+            val tx = DSL.using(configuration)
+            val job = tx.select(JOB_REQUEST.ID, JOB_REQUEST.DELIVERY_KEY)
+                .from(JOB_REQUEST)
+                .where(owner)
+                .and(deletedAt.isNull)
+                .and(JOB_REQUEST.STATUS.notIn(terminalStatuses))
+                .forUpdate()
+                .fetchOne()
+                ?: return@transactionResult null
+
+            val jobId = requireNotNull(job[JOB_REQUEST.ID])
+            val deliveryKey = job[JOB_REQUEST.DELIVERY_KEY]
+            val updated = tx.update(JOB_REQUEST)
+                .set(deletedAt, now)
+                .set(JOB_REQUEST.STATUS, JobStatus.CANCELLED.dbValue)
+                .setNull(JOB_REQUEST.DELIVERY_KEY)
+                .setNull(deliveryExpiresAt)
+                .setNull(deliveryWorkerId)
+                .where(JOB_REQUEST.ID.eq(jobId))
+                .and(JOB_REQUEST.STATUS.notIn(terminalStatuses))
+                .execute()
+            if (updated == 1) CancelledJob(jobId, deliveryKey) else null
+        }
+
         if (cancelled != null) {
-            execution.freeWorkerJob(cancelled)
-            events.publishJob(requireViewer(), JobStatusChange(externalId, JobStatus.CANCELLED, OffsetDateTime.now()))
+            execution.cancelJob(cancelled.id, cancelled.deliveryKey, "job deleted")
+            events.publishJob(requireViewer(), JobStatusChange(externalId, JobStatus.CANCELLED, now))
             return true
         }
         return dsl.update(JOB_REQUEST)
-            .set(deletedAt, OffsetDateTime.now())
+            .set(deletedAt, now)
             .where(owner.and(deletedAt.isNull).and(JOB_REQUEST.STATUS.`in`(terminalStatuses)))
             .execute() == 1
     }
+
+    private data class CancelledJob(
+        val id: Long,
+        val deliveryKey: String?,
+    )
 
     private fun requireViewer(): Long = contexts.get().viewerId
         ?: throw ClientErrorException(Response.Status.UNAUTHORIZED)
@@ -170,6 +207,8 @@ class JobMutation(
         val idempotencyKey = DSL.field(DSL.name("job_request", "idempotency_key"), String::class.java)
         val requestFingerprint = DSL.field(DSL.name("job_request", "request_fingerprint"), String::class.java)
         val deletedAt = DSL.field(DSL.name("job_request", "deleted_at"), OffsetDateTime::class.java)
+        val deliveryExpiresAt = DSL.field(DSL.name("job_request", "delivery_expires_at"), OffsetDateTime::class.java)
+        val deliveryWorkerId = DSL.field(DSL.name("job_request", "delivery_worker_id"), String::class.java)
         val terminalStatuses = listOf(
             JobStatus.COMPLETED.dbValue,
             JobStatus.COMPLETED_WITH_WARNINGS.dbValue,

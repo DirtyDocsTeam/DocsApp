@@ -14,6 +14,9 @@ object JobStatusTransitions {
 
     fun canTransition(from: JobStatus, to: JobStatus): Boolean = to in allowed.getValue(from)
 
+    /** Internal recovery transitions used by the dispatcher, not worker announcements. */
+    fun canRetry(from: JobStatus): Boolean = from == JobStatus.QUEUED || from in processingStates
+
     private val processingStates = setOf(
         JobStatus.PROCESSING,
         JobStatus.PARSING,

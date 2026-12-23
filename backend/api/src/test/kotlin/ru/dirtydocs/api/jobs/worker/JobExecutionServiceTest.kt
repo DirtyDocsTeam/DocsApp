@@ -5,44 +5,51 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import ru.dirtydocs.api.jobs.requests.JobType
+import ru.dirtydocs.api.subscriptions.DomainEventPublisher
 
 class JobExecutionServiceTest {
     @Test
     fun recordsTheEndpointAnnouncedByAWorker() {
-        val execution = RegistryOnlyJobExecutionService(
-            mock(DSLContext::class.java),
-            mock(WorkerAssignmentClient::class.java),
-        )
+        val registry = WorkerRegistry()
+        val execution = executionService(registry)
 
-        execution.registerWorker(
+        val worker = execution.registerWorker(
             "conversion-1",
+            "instance-1",
             "worker.internal",
             9000,
             setOf(JobType.CONVERSION),
+            2,
         )
 
-        val worker = requireNotNull(execution.worker("conversion-1"))
         assertEquals("worker.internal", worker.host)
         assertEquals(9000, worker.port)
+        assertEquals(2, worker.capacity)
         assertEquals(setOf(JobType.CONVERSION), worker.supportedJobTypes)
     }
 
     @Test
     fun returnsOnlyWorkersThatSupportTheRequestedJobType() {
-        val execution = RegistryOnlyJobExecutionService(
-            mock(DSLContext::class.java),
-            mock(WorkerAssignmentClient::class.java),
-        )
-        execution.registerWorker("conversion-1", "conversion.internal", 9000, setOf(JobType.CONVERSION))
-        execution.registerWorker("validation-1", "validation.internal", 9001, setOf(JobType.VALIDATION))
+        val registry = WorkerRegistry()
+        val execution = executionService(registry)
+        execution.registerWorker("conversion-1", "instance-1", "conversion.internal", 9000, setOf(JobType.CONVERSION), 1)
+        execution.registerWorker("validation-1", "instance-2", "validation.internal", 9001, setOf(JobType.VALIDATION), 1)
 
         assertEquals(listOf("validation-1"), execution.registeredWorkersFor(JobType.VALIDATION).map { it.id })
     }
 
-    private class RegistryOnlyJobExecutionService(
-        dsl: DSLContext,
-        workerAssignments: WorkerAssignmentClient,
-    ) : JobExecutionService(dsl, workerAssignments) {
-        override fun dispatchQuery(): Long = 0
-    }
+    private fun executionService(registry: WorkerRegistry): JobExecutionService =
+        object : JobExecutionService(
+            mock(DSLContext::class.java),
+            registry,
+            mock(WorkerAssignmentClient::class.java),
+            mock(WorkerAssignmentFactory::class.java),
+            mock(DomainEventPublisher::class.java),
+            mock(WorkerAuthenticator::class.java),
+            900,
+            3,
+            120,
+        ) {
+            override fun dispatch(): Long = 0
+        }
 }
