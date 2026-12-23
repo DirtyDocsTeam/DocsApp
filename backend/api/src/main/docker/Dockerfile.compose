@@ -1,0 +1,25 @@
+FROM postgres:16-alpine AS build
+RUN apk add --no-cache openjdk21-jdk
+WORKDIR /workspace
+COPY . .
+RUN sed -i 's/\r$//' gradlew
+
+# Generate jOOQ sources from the SQL migrations using an isolated build database.
+RUN set -eu; \
+    install -d -o postgres -g postgres /tmp/codegen-db; \
+    su-exec postgres initdb -D /tmp/codegen-db -A trust; \
+    su-exec postgres pg_ctl -D /tmp/codegen-db -o "-h 127.0.0.1" -w start; \
+    trap 'su-exec postgres pg_ctl -D /tmp/codegen-db -m fast stop' EXIT; \
+    export DB_URL=jdbc:postgresql://127.0.0.1:5432/codegen DB_USER=postgres DB_PASSWORD=; \
+    createdb -h 127.0.0.1 -U postgres codegen; \
+    for migration in src/main/resources/db/changelog/[0-9]*.sql; do \
+        psql -h 127.0.0.1 -U postgres -d codegen -v ON_ERROR_STOP=1 -f "$migration"; \
+    done; \
+    sh gradlew --no-daemon generateJooq quarkusBuild -Dquarkus.quinoa=false
+
+FROM registry.access.redhat.com/ubi9/openjdk-21-runtime:1.24
+WORKDIR /deployments
+COPY --from=build --chown=185 /workspace/build/quarkus-app/ ./
+USER 185
+EXPOSE 8080
+ENTRYPOINT ["java", "-Dquarkus.http.host=0.0.0.0", "-jar", "quarkus-run.jar"]

@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.jobs
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import jakarta.ws.rs.ClientErrorException
 import jakarta.ws.rs.core.Response
@@ -45,7 +45,7 @@ class JobMutation(
 ) {
     @Mutation
     @Description("Create a job and report media hashes that the gateway must upload")
-    fun createJob(env: DataFetchingEnvironment, input: CreateJobInput): CreateJobResult {
+    fun createJob(env: Context, input: CreateJobInput): CreateJobResult {
         tokenAccess.requireEdit { it.jobs }
         val context = contexts.get()
         val viewerId = context.viewerId ?: throw ClientErrorException(Response.Status.UNAUTHORIZED)
