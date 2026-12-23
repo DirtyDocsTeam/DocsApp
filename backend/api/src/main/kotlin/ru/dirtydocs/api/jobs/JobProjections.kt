@@ -22,6 +22,7 @@ import ru.dirtydocs.data.OneRelation
 import ru.dirtydocs.data.Projection
 import ru.dirtydocs.data.ProjectionContext
 import ru.dirtydocs.data.ProjectionNode
+import ru.dirtydocs.data.Selection
 import ru.dirtydocs.data.columnNodes
 import ru.dirtydocs.data.jsonb
 
@@ -41,6 +42,12 @@ object JobProjections {
 
     val REQUEST: Projection<JobRequest>
         get() = requestProjections.first()
+
+    // createJob returns a wrapper. The event also needs status and updatedAt for id-only requests.
+    internal fun createdJob(result: Selection, context: ProjectionContext) = REQUEST.compile(
+        Selection(result.fields["job"]?.fields.orEmpty() + Selection.of("status", "updatedAt").fields),
+        context,
+    )
 
     private fun requestProjection(depth: Int, table: Table<*>): Projection<JobRequest> = Projection(
         table = table,
