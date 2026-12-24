@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.jobs
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import jakarta.ws.rs.ClientErrorException
 import jakarta.ws.rs.core.Response
@@ -27,6 +27,7 @@ import ru.dirtydocs.api.subscriptions.JobStatusChange
 import ru.dirtydocs.api.themes.ThemeProjections
 import ru.dirtydocs.data.ProjectionContext
 import ru.dirtydocs.data.Selection
+import ru.dirtydocs.data.toSelection
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.security.MessageDigest
@@ -45,7 +46,7 @@ class JobMutation(
 ) {
     @Mutation
     @Description("Create a job and report media hashes that the gateway must upload")
-    fun createJob(env: DataFetchingEnvironment, input: CreateJobInput): CreateJobResult {
+    fun createJob(env: Context, input: CreateJobInput): CreateJobResult {
         tokenAccess.requireEdit { it.jobs }
         val context = contexts.get()
         val viewerId = context.viewerId ?: throw ClientErrorException(Response.Status.UNAUTHORIZED)
@@ -128,7 +129,7 @@ class JobMutation(
         availableMedia.forEach { (hash, mediaId) ->
             leases.touch(requireNotNull(mediaId), if (hash == input.primaryMediaHash) primaryRetention else attachmentRetention)
         }
-        val job = JobProjections.REQUEST.select(env, context).fetchById(dsl, jobId)
+        val job = JobProjections.createdJob(env.selectionSet.toSelection(), context).fetchById(dsl, jobId)
             ?: error("Created job is not visible to its owner")
         events.publishJob(viewerId, JobStatusChange(job.id, job.status, job.updatedAt))
         execution.dispatch()

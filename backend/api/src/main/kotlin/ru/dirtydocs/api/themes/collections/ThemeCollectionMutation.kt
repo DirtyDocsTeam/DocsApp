@@ -1,6 +1,6 @@
 package ru.dirtydocs.api.themes.collections
 
-import graphql.schema.DataFetchingEnvironment
+import io.smallrye.graphql.api.Context
 import jakarta.enterprise.inject.Instance
 import jakarta.ws.rs.ClientErrorException
 import jakarta.ws.rs.core.Response
@@ -76,7 +76,7 @@ class ThemeCollectionMutation(
     @Mutation
     @Description("Create a theme owned by the current user and link it to an administrable collection")
     fun createThemeInCollection(
-        env: DataFetchingEnvironment,
+        env: Context,
         collectionId: Long,
         name: String,
         isPublic: Boolean,
