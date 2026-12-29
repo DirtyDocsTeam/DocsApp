@@ -3,7 +3,7 @@ summary: "DocsApp Tekton pipelines: one build-test-deploy Pipeline per component
 notes:
   - "preprod triggers on GitHub push to main; prod triggers on GitHub release with action=published and draft=false"
   - "Pipelines: docsapp-api-build-test-deploy, docsapp-s3-gateway-build-test-deploy, docsapp-worker-c-build-test-deploy, docsapp-frontend-build-test-deploy"
-  - "Each Pipeline runs: git-clone -> component test -> buildah (Dockerfile) -> apply-manifest (new deployment image tag)"
+  - "Each Pipeline runs: git-clone -> component test -> buildah (Dockerfile) -> helm-release (new deployment image tag)"
   - "The GitHub webhook secret is github-secret.secretToken; credentials live in devops/secrets/docsapp-pipelines-preprod.yaml / docsapp-pipelines-prod.yaml"
   - "Point the GitHub webhook at https://<webhook.host>; the EventListener owns Service el-docsapp port http-listener"
 releases:

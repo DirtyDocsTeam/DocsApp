@@ -1,5 +1,5 @@
 # One Pipeline per buildable component:
-#   fetch-repository -> test -> build (Dockerfile via buildah) -> apply-manifest (new image tag)
+#   fetch-repository -> test -> build (Dockerfile via buildah) -> helm-release (new image tag)
 #
 # Each Pipeline is independent and gets its own PipelineRun from the
 # TriggerTemplate below. PostgreSQL is a stock-image chart and has no build
@@ -85,11 +85,11 @@ spec:
     - name: TLS_VERIFY
       value: "false"
 
-  - name: apply-manifest
+  - name: helm-release
     runAfter:
     - build
     taskRef:
-      name: docsapp-apply-manifest
+      name: docsapp-helm-release
     params:
     - name: namespace
       value: $(params.namespace)

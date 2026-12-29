@@ -1,7 +1,7 @@
 # Shared tasks for the per-component build-test-deploy pipelines.
 #
 # Tests map to the stack of each component; the image tag update in
-# docsapp-apply-manifest is the "apply new tag" step.
+# docsapp-helm-release is the "apply new tag" step.
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
@@ -97,10 +97,10 @@ spec:
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
-  name: docsapp-apply-manifest
+  name: docsapp-helm-release
   namespace: {{ .Release.Namespace }}
 spec:
-  description: "Apply the built image tag to one component Deployment and wait for rollout."
+  description: "Release the built image tag to one Helm-managed component Deployment and wait for rollout."
   params:
   - name: namespace
     type: string
@@ -110,7 +110,7 @@ spec:
   - name: image-tag
     type: string
   steps:
-  - name: apply
+  - name: release
     image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
     script: |
       #!/usr/bin/env bash

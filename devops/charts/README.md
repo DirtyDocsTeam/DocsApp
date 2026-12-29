@@ -147,7 +147,7 @@ component:
 - `docsapp-frontend-build-test-deploy`
 
 Each pipeline is `git-clone → test (component stack) → build (buildah from the
-component Dockerfile) → apply-manifest (update the component Deployment image
+component Dockerfile) → helm-release (update the component Deployment image
 tag and wait for rollout)`. The TriggerTemplate creates one `PipelineRun` per
 component for every matching GitHub event. `postgresql` is a stock-image chart
 and has no build pipeline.

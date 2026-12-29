@@ -75,7 +75,7 @@ make check
 Пайплайны: `docsapp-pipelines` рендерит по одному пайплайну на компонент
 (`docsapp-api-build-test-deploy`, `docsapp-s3-gateway-build-test-deploy`,
 `docsapp-worker-c-build-test-deploy`, `docsapp-frontend-build-test-deploy`) со
-стадиями `git-clone → test → buildah (Dockerfile) → apply-manifest` (новый тег
+стадиями `git-clone → test → buildah (Dockerfile) → helm-release` (новый тег
 образа). С выбором `preprod` чарт слушает GitHub `push` в `main`, с выбором
 `prod` — GitHub `release` с `action == "published" && release.draft == false`.
 Webhook-хосты задаются в `releases/<env>.yaml` (`webhook.host`);
