@@ -1,0 +1,262 @@
+# Application workloads and the per-environment PostgreSQL.
+#
+# Hand-maintained: edit this file, nothing regenerates it. Object names are
+# literal (docsapp-api, docsapp-db, ...) because Services, Routes, the Tekton
+# update task and the chart's own values refer to them by name.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-db
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs PostgreSQL database"
+spec:
+  replicas: {{ index .Values.replicas "docsapp-db" }}
+  selector:
+    matchLabels:
+      app: docsapp-db
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: docsapp-db
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-db
+        image: {{ include "common.image" (index .Values.images "docsapp-db") }}
+        ports:
+        - containerPort: 5432
+          name: postgresql
+        env:
+        - name: POSTGRESQL_DATABASE
+          value: {{ .Values.database.name | quote }}
+        - name: POSTGRESQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-db-credentials
+              key: POSTGRESQL_USER
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-db-credentials
+              key: POSTGRESQL_PASSWORD
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-db") | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/pgsql/data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: docsapp-db-data
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-api
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs Main API Plane (Quarkus)"
+    app.openshift.io/vcs-uri: "https://github.com/DirtyDocsTeam/DocsApp"
+spec:
+  replicas: {{ index .Values.replicas "docsapp-api" }}
+  selector:
+    matchLabels:
+      app: docsapp-api
+  template:
+    metadata:
+      labels:
+        app: docsapp-api
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-api
+        image: {{ include "common.image" (index .Values.images "docsapp-api") }}
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 9000
+          name: grpc
+        env:
+        - name: DB_URL
+          value: "jdbc:postgresql://{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}"
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-db-credentials
+              key: POSTGRESQL_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-db-credentials
+              key: POSTGRESQL_PASSWORD
+        - name: QUARKUS_OIDC_AUTH_SERVER_URL
+          value: {{ .Values.oidc.authServerUrl | quote }}
+        - name: QUARKUS_OIDC_CLIENT_ID
+          value: {{ .Values.oidc.clientId | quote }}
+        - name: QUARKUS_OIDC_AUTHENTICATION_PKCE_REQUIRED
+          value: "true"
+        - name: DOCSAPP_WORKERS_ENROLLMENT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-app-secrets
+              key: DOCSAPP_WORKERS_ENROLLMENT_TOKEN
+        - name: DOCSAPP_WORKERS_DISPATCH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-app-secrets
+              key: DOCSAPP_WORKERS_DISPATCH_TOKEN
+        - name: DOCSAPP_WORKERS_TLS_ENABLED
+          value: {{ .Values.workers.tlsEnabled | toString | quote }}
+        readinessProbe:
+          httpGet:
+            path: /q/health/ready
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /q/health/live
+            port: http
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-api") | nindent 10 }}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-s3-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-s3-gateway
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs S3 Gateway Plane (Go)"
+    app.openshift.io/vcs-uri: "https://github.com/DirtyDocsTeam/DocsApp"
+spec:
+  replicas: {{ index .Values.replicas "docsapp-s3-gateway" }}
+  selector:
+    matchLabels:
+      app: docsapp-s3-gateway
+  template:
+    metadata:
+      labels:
+        app: docsapp-s3-gateway
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-s3-gateway
+        image: {{ include "common.image" (index .Values.images "docsapp-s3-gateway") }}
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: SEAWEEDFS_MASTER
+          value: {{ .Values.s3.master | quote }}
+        - name: SEAWEED_S3_ENDPOINT
+          value: {{ .Values.s3.endpoint | quote }}
+        - name: MAIN_API_URL
+          value: "http://docsapp-api:8080"
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-s3-gateway") | nindent 10 }}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-worker-c
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-worker-c
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs WorkerC conversion worker"
+    app.openshift.io/vcs-uri: "https://github.com/DirtyDocsTeam/DocsApp"
+spec:
+  replicas: {{ index .Values.replicas "docsapp-worker-c" }}
+  selector:
+    matchLabels:
+      app: docsapp-worker-c
+  template:
+    metadata:
+      labels:
+        app: docsapp-worker-c
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-worker-c
+        image: {{ include "common.image" (index .Values.images "docsapp-worker-c") }}
+        ports:
+        - containerPort: 9090
+          name: grpc
+        env:
+        - name: Worker__ApiAddress
+          value: "http://docsapp-api:9000"
+        - name: Worker__Host
+          value: "docsapp-worker-c"
+        - name: Worker__Port
+          value: "9090"
+        - name: Worker__Capacity
+          value: {{ .Values.workers.capacity | toString | quote }}
+        - name: Worker__EnrollmentToken
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-app-secrets
+              key: DOCSAPP_WORKERS_ENROLLMENT_TOKEN
+        - name: Worker__DispatchToken
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-app-secrets
+              key: DOCSAPP_WORKERS_DISPATCH_TOKEN
+        readinessProbe:
+          tcpSocket:
+            port: grpc
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-worker-c") | nindent 10 }}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-frontend
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-frontend
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs web frontend (Next.js)"
+    app.openshift.io/vcs-uri: "https://github.com/DirtyDocsTeam/DocsApp"
+spec:
+  replicas: {{ index .Values.replicas "docsapp-frontend" }}
+  selector:
+    matchLabels:
+      app: docsapp-frontend
+  template:
+    metadata:
+      labels:
+        app: docsapp-frontend
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-frontend
+        image: {{ include "common.image" (index .Values.images "docsapp-frontend") }}
+        ports:
+        - containerPort: 3000
+          name: http
+        env:
+        - name: NEXT_PUBLIC_DOCS_API
+          value: "1"
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-frontend") | nindent 10 }}

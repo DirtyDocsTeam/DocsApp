@@ -1,0 +1,36 @@
+{{ include "common.service" (dict
+     "name" "docsapp-db"
+     "context" .
+     "selector" (dict "app" "docsapp-db")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs PostgreSQL internal Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "postgresql" "port" 5432 "targetPort" "postgresql"))) }}
+---
+{{ include "common.service" (dict
+     "name" "docsapp-api"
+     "context" .
+     "selector" (dict "app" "docsapp-api")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs Main API internal Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list
+       (dict "name" "http" "port" 8080 "targetPort" "http")
+       (dict "name" "grpc" "port" 9000 "targetPort" "grpc"))) }}
+---
+{{ include "common.service" (dict
+     "name" "docsapp-s3-gateway"
+     "context" .
+     "selector" (dict "app" "docsapp-s3-gateway")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs S3 Gateway internal Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "http" "port" 8080 "targetPort" "http"))) }}
+---
+{{ include "common.service" (dict
+     "name" "docsapp-worker-c"
+     "context" .
+     "selector" (dict "app" "docsapp-worker-c")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs WorkerC gRPC Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "grpc" "port" 9090 "targetPort" "grpc"))) }}
+---
+{{ include "common.service" (dict
+     "name" "docsapp-frontend"
+     "context" .
+     "selector" (dict "app" "docsapp-frontend")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs frontend internal Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "http" "port" 80 "targetPort" "http"))) }}

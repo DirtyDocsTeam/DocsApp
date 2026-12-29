@@ -1,4 +1,6 @@
-# Локальный тестовый стенд
+# Devops: локальный стенд и окружения OKD
+
+## Локальный тестовый стенд
 
 Из корня репозитория запусти:
 
@@ -28,3 +30,37 @@ Liquibase к базе стенда при старте. Данные серви�
 ```sh
 docker compose -f devops/docker-compose.yaml down
 ```
+
+## Окружения OKD (Helm)
+
+Чарты препрода и прода лежат в [`charts/projects/`](charts/projects/), запуск —
+через [`scripts/helm-runner.sh`](scripts/helm-runner.sh), скопированный из
+`openshift` и адаптированный под этот каталог. Конвенции — в
+[`charts/README.md`](charts/README.md).
+
+| Chart | Namespace | Назначение |
+|---|---|---|
+| `docsapp-preprod` | `docsapp-preprod` | API, S3 Gateway, Frontend, WorkerC, PostgreSQL, Tekton push-пайплайн |
+| `docsapp-prod` | `docsapp-prod` | тот же стек + Tekton release-пайплайн по `release.published` |
+
+SeaweedFS и Keycloak в эти чарты не входят: они cluster-wide и управляются в
+репозитории `openshift` (`seaweedfs` и `keycloak` namespace). Чарты только
+ссылаются на них через значения `s3.*` и `oidc.*`.
+
+Секреты в git не хранятся. Форма — `values-secrets.example.yaml` в каждом
+чарте; реальные значения кладутся в `devops/secrets/<release>.yaml` (gitignored)
+и `helm-runner.sh` подхватывает их автоматически.
+
+```sh
+cd devops
+make list
+make plan CHART=docsapp-preprod
+make render CHART=docsapp-preprod
+make apply CHART=docsapp-preprod
+make check
+```
+
+Пайплайны в чартах: `docsapp-preprod` слушает GitHub `push` в `main`,
+`docsapp-prod` — GitHub `release` с `action == "published" &&
+release.draft == false`. Webhook-хосты задаются в `pipelines.webhook.host`;
+GitHub-секрет (`github-secret.secretToken`) — в `values-secrets.example.yaml`.

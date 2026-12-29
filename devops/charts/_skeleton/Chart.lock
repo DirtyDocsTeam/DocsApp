@@ -1,0 +1,6 @@
+dependencies:
+- name: okd-common
+  repository: file://../_shared
+  version: 0.1.0
+digest: sha256:ee97e4d945292551ab6ebbcb7cadbbb2ab57c38d3e60a032db1d3ebf6389e0db
+generated: "2026-11-11T21:55:02.373368132+03:00"

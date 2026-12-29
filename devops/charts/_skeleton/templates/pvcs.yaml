@@ -1,0 +1,13 @@
+{{- /* One PersistentVolumeClaim per `persistence.claims` entry, through common.pvc.
+       Empty by default: a claim is a disk allocation, not a placeholder. */ -}}
+{{- with .Values.persistence.claims }}
+{{- $class := $.Values.persistence.storageClass }}
+{{- range $name, $claim := . }}
+---
+{{ include "common.pvc" (dict
+     "name" $name
+     "size" (required (printf "persistence.claims.%s.size is required" $name) $claim.size)
+     "storageClass" ($claim.storageClass | default $class)
+     "context" $) }}
+{{- end }}
+{{- end }}

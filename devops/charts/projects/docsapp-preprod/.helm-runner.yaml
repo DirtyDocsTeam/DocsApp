@@ -1,0 +1,12 @@
+# helm-runner metadata: everything ./scripts/helm-runner.sh knows about this
+# chart, in one place. The runner reads it, `helm` never sees it. Fields:
+# `release`, `namespace`, `summary`, `notes` -- schema in charts/README.md.
+release: docsapp-preprod
+namespace: docsapp-preprod
+summary: "DirtyDocs preprod: API, S3 Gateway, Frontend, WorkerC, PostgreSQL and Tekton pipeline"
+notes:
+  - "SeaweedFS (namespace seaweedfs) and Keycloak (namespace keycloak) are cluster-wide and managed in openshift; this chart only points at them"
+  - "Keycloak client docsapp-api must allow https://preprod.dirtydocs.rellomine.top/auth/login and .../auth/register"
+  - "Credentials: devops/secrets/docsapp-preprod.yaml (DB, worker tokens, github-secret.secretToken)"
+  - "pipelines.enabled gates the Tekton EventListener/Pipeline/Trigger; GitHub webhook URL is https://webhook.preprod.dirtydocs.rellomine.top"
+  - "API production mode requires workers.tlsEnabled=true; WorkerC TLS is not implemented yet"

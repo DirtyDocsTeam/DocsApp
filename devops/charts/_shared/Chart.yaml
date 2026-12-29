@@ -1,0 +1,11 @@
+apiVersion: v2
+name: okd-common
+
+# A library chart: it renders no manifests of its own, it only carries the
+# template helpers in templates/_helpers.tpl for the other charts to `include`.
+# Helm refuses to install it directly ("library charts are not installable"),
+# which is exactly right.
+type: library
+
+version: 0.1.0
+description: "Shared Helm template helpers (common.image, common.route) for every chart in this tree."
