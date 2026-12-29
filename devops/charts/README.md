@@ -23,7 +23,7 @@ devops/
 │   │   ├── s3-gateway/              docsapp-s3-gateway + storage Route
 │   │   └── frontend/                docsapp-frontend + UI Route
 │   └── pipelines/
-│       └── docsapp-pipelines/       Tekton pipeline, EventListener, GitHub webhook Route, github-secret
+│       └── docsapp-pipelines/       per-component Tekton build-test-deploy pipelines + EventListener/webhook + github-secret
 ├── secrets/                         gitignored; real values per release
 └── docker-compose.yaml              local dev stand
 ```
@@ -136,10 +136,27 @@ Secret of its own. Real values live in `devops/secrets/` (gitignored);
 1. `postgresql` — creates `docsapp-db`, PVC and `docsapp-db-credentials`;
 2. `api` — creates `docsapp-api`, Routes and `docsapp-app-secrets`;
 3. `worker-c`, `s3-gateway`, `frontend` — share the namespace and DNS names;
-4. `docsapp-pipelines` — Tekton pipeline, EventListener and webhook Route.
+4. `docsapp-pipelines` — per-component Tekton pipelines, EventListener and webhook Route.
+
+`docsapp-pipelines` renders one independent Tekton `Pipeline` per buildable
+component:
+
+- `docsapp-api-build-test-deploy`
+- `docsapp-s3-gateway-build-test-deploy`
+- `docsapp-worker-c-build-test-deploy`
+- `docsapp-frontend-build-test-deploy`
+
+Each pipeline is `git-clone → test (component stack) → build (buildah from the
+component Dockerfile) → apply-manifest (update the component Deployment image
+tag and wait for rollout)`. The TriggerTemplate creates one `PipelineRun` per
+component for every matching GitHub event. `postgresql` is a stock-image chart
+and has no build pipeline.
 
 Preprod pipeline triggers on GitHub `push` to `main`; prod pipeline triggers on
 GitHub `release` with `action == "published" && release.draft == false`.
+Sub-issue #44 (`build-and-put-static-s3`) is not part of these container
+pipelines yet: the frontend currently runs as a Next.js server, not as a static
+export uploaded to S3.
 
 ## Day to day
 

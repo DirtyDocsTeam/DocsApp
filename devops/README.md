@@ -46,7 +46,7 @@ docker compose -f devops/docker-compose.yaml down
 | `worker-c` | WorkerC conversion worker |
 | `s3-gateway` | S3 Gateway Plane + storage Route |
 | `frontend` | Next.js frontend + UI Route |
-| `docsapp-pipelines` | Tekton pipeline, EventListener, GitHub webhook Route, `github-secret` |
+| `docsapp-pipelines` | отдельные Tekton-пайплайны `build-test-deploy` на каждый компонент (`api`, `s3-gateway`, `worker-c`, `frontend`), EventListener, GitHub webhook Route, `github-secret` |
 
 Каждый чарт объявляет выбор релиза в `.helm-runner.yaml` (`releases.preprod` /
 `releases.prod`), а значения окружения лежат в
@@ -72,8 +72,12 @@ make apply CHART=api RELEASE=preprod
 make check
 ```
 
-Пайплайны: `docsapp-pipelines` с выбором `preprod` слушает GitHub `push` в
-`main`, с выбором `prod` — GitHub `release` с `action == "published" &&
-release.draft == false`. Webhook-хосты задаются в `releases/<env>.yaml`
-(`webhook.host`); GitHub-секрет (`github-secret.secretToken`) — в секретах
+Пайплайны: `docsapp-pipelines` рендерит по одному пайплайну на компонент
+(`docsapp-api-build-test-deploy`, `docsapp-s3-gateway-build-test-deploy`,
+`docsapp-worker-c-build-test-deploy`, `docsapp-frontend-build-test-deploy`) со
+стадиями `git-clone → test → buildah (Dockerfile) → apply-manifest` (новый тег
+образа). С выбором `preprod` чарт слушает GitHub `push` в `main`, с выбором
+`prod` — GitHub `release` с `action == "published" && release.draft == false`.
+Webhook-хосты задаются в `releases/<env>.yaml` (`webhook.host`);
+GitHub-секрет (`github-secret.secretToken`) — в секретах
 `docsapp-pipelines-<env>`.

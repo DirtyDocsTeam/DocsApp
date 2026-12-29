@@ -1,6 +1,31 @@
 # Shared shape of the pipelines chart. Environment-specific trigger values are
 # in releases/preprod.yaml and releases/prod.yaml.
 
+# One pipeline per buildable component. Paths are relative to the repository
+# root (the git-clone workspace); Deployment/container name equals the component
+# image repository name (`image-registry.../<namespace>/<name>:<tag>`).
+components:
+  - name: api
+    deployment: docsapp-api
+    dockerfile: backend/api/src/main/docker/Dockerfile.compose
+    context: backend/api
+    testTask: docsapp-api-test
+  - name: s3-gateway
+    deployment: docsapp-s3-gateway
+    dockerfile: backend/s3-gateway/Dockerfile
+    context: backend/s3-gateway
+    testTask: docsapp-s3-gateway-test
+  - name: worker-c
+    deployment: docsapp-worker-c
+    dockerfile: backend/workers/WorkerC/Dockerfile
+    context: backend
+    testTask: docsapp-worker-c-test
+  - name: frontend
+    deployment: docsapp-frontend
+    dockerfile: frontend/Dockerfile
+    context: frontend
+    testTask: docsapp-frontend-test
+
 # GitHub webhook -> Tekton EventListener trigger.
 # preprod: push to main; prod: release published (draft updates are ignored).
 trigger:

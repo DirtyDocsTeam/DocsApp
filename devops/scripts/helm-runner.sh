@@ -52,7 +52,7 @@
 #   ./scripts/helm-runner.sh --chart docsapp-preprod -n docsapp-preprod --dry-run
 #   ./scripts/helm-runner.sh --list                     # what there is, and where it runs
 #   ./scripts/helm-runner.sh --chart docsapp-prod --yes          # no prompt (the diff still prints)
-#   ./scripts/helm-runner.sh --chart docsapp-preprod -- --set pipelines.enabled=false
+#   ./scripts/helm-runner.sh --chart api --release preprod -- --set replicas=2
 #   ./scripts/helm-runner.sh new                        # scaffold a chart from charts/_skeleton
 #
 # `new` is the other half of "everything by hand, nothing generated": it copies

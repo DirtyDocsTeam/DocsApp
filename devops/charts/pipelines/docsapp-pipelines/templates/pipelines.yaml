@@ -1,115 +1,21 @@
-# Tekton pipeline and GitHub webhook for this environment.
+# One Pipeline per buildable component:
+#   fetch-repository -> test -> build (Dockerfile via buildah) -> apply-manifest (new image tag)
 #
-# The GitHub webhook is a repo webhook subscribed to the event(s) configured in
-# trigger.events and filtered by trigger.filter. The
-# github interceptor verifies the HMAC using github-secret.secretToken.
-#
-# The pipeline clones the monorepo, builds the four application images into this
-# namespace's internal registry, and rolls the Deployments to the new tag.
-apiVersion: triggers.tekton.dev/v1beta1
-kind: EventListener
-metadata:
-  name: docsapp
-  namespace: {{ .Release.Namespace }}
-spec:
-  serviceAccountName: pipeline
-  triggers:
-  - triggerRef: docsapp-github
-
----
-apiVersion: triggers.tekton.dev/v1beta1
-kind: Trigger
-metadata:
-  name: docsapp-github
-  namespace: {{ .Release.Namespace }}
-spec:
-  serviceAccountName: pipeline
-  interceptors:
-  - ref:
-      name: github
-    params:
-    - name: secretRef
-      value:
-        secretName: github-secret
-        secretKey: secretToken
-    - name: eventTypes
-      value:
-{{- range .Values.trigger.events }}
-      - {{ . }}
-{{- end }}
-  - ref:
-      name: cel
-    params:
-    - name: filter
-      value: |
-{{ .Values.trigger.filter | indent 8 }}
-  bindings:
-  - ref: docsapp
-  template:
-    ref: docsapp
-
----
-apiVersion: triggers.tekton.dev/v1beta1
-kind: TriggerBinding
-metadata:
-  name: docsapp
-  namespace: {{ .Release.Namespace }}
-spec:
-  params:
-  - name: git-repo-url
-    value: $(body.repository.clone_url)
-  - name: git-revision
-    value: {{ .Values.trigger.revision | quote }}
-
----
-apiVersion: triggers.tekton.dev/v1beta1
-kind: TriggerTemplate
-metadata:
-  name: docsapp
-  namespace: {{ .Release.Namespace }}
-spec:
-  params:
-  - name: git-repo-url
-    description: Git repository URL
-  - name: git-revision
-    description: Revision to build and deploy (commit SHA for push, tag for release)
-  resourcetemplates:
-  - apiVersion: tekton.dev/v1
-    kind: PipelineRun
-    metadata:
-      generateName: docsapp-build-
-    spec:
-      taskRunTemplate:
-        serviceAccountName: pipeline
-      pipelineRef:
-        name: docsapp-build-and-deploy
-      params:
-      - name: git-url
-        value: $(tt.params.git-repo-url)
-      - name: git-revision
-        value: $(tt.params.git-revision)
-      - name: image-tag
-        value: $(tt.params.git-revision)
-      - name: namespace
-        value: $(context.pipelineRun.namespace)
-      workspaces:
-      - name: source
-        volumeClaimTemplate:
-          spec:
-            accessModes:
-            - ReadWriteOnce
-            storageClassName: {{ .Values.persistence.storageClass }}
-            resources:
-              requests:
-                storage: {{ .Values.workspace.size }}
-
+# Each Pipeline is independent and gets its own PipelineRun from the
+# TriggerTemplate below. PostgreSQL is a stock-image chart and has no build
+# pipeline.
+{{- range $component := .Values.components }}
 ---
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
-  name: docsapp-build-and-deploy
-  namespace: {{ .Release.Namespace }}
+  name: docsapp-{{ $component.name }}-build-test-deploy
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: DirtyDocs
+    docsapp.rellomine.top/component: {{ $component.name }}
 spec:
+  description: "DocsApp {{ $component.name }}: test, build Dockerfile image, apply new deployment tag."
   workspaces:
   - name: source
   params:
@@ -145,34 +51,18 @@ spec:
     - name: SUBMODULES
       value: "false"
 
-  - name: build-api
+  - name: test
     runAfter:
     - fetch-repository
     taskRef:
-      resolver: cluster
-      params:
-      - name: kind
-        value: task
-      - name: name
-        value: buildah
-      - name: namespace
-        value: openshift-pipelines
+      name: {{ $component.testTask }}
     workspaces:
     - name: source
       workspace: source
-    params:
-    - name: IMAGE
-      value: image-registry.openshift-image-registry.svc:5000/$(params.namespace)/docsapp-api:$(params.image-tag)
-    - name: DOCKERFILE
-      value: backend/api/src/main/docker/Dockerfile.compose
-    - name: CONTEXT
-      value: backend/api
-    - name: TLS_VERIFY
-      value: "false"
 
-  - name: build-s3-gateway
+  - name: build
     runAfter:
-    - build-api
+    - test
     taskRef:
       resolver: cluster
       params:
@@ -187,114 +77,24 @@ spec:
       workspace: source
     params:
     - name: IMAGE
-      value: image-registry.openshift-image-registry.svc:5000/$(params.namespace)/docsapp-s3-gateway:$(params.image-tag)
+      value: image-registry.openshift-image-registry.svc:5000/$(params.namespace)/{{ $component.deployment }}:$(params.image-tag)
     - name: DOCKERFILE
-      value: backend/s3-gateway/Dockerfile
+      value: {{ $component.dockerfile }}
     - name: CONTEXT
-      value: backend/s3-gateway
+      value: {{ $component.context }}
     - name: TLS_VERIFY
       value: "false"
 
-  - name: build-worker-c
+  - name: apply-manifest
     runAfter:
-    - build-s3-gateway
+    - build
     taskRef:
-      resolver: cluster
-      params:
-      - name: kind
-        value: task
-      - name: name
-        value: buildah
-      - name: namespace
-        value: openshift-pipelines
-    workspaces:
-    - name: source
-      workspace: source
-    params:
-    - name: IMAGE
-      value: image-registry.openshift-image-registry.svc:5000/$(params.namespace)/docsapp-worker-c:$(params.image-tag)
-    - name: DOCKERFILE
-      value: backend/workers/WorkerC/Dockerfile
-    - name: CONTEXT
-      value: backend
-    - name: TLS_VERIFY
-      value: "false"
-
-  - name: build-frontend
-    runAfter:
-    - build-worker-c
-    taskRef:
-      resolver: cluster
-      params:
-      - name: kind
-        value: task
-      - name: name
-        value: buildah
-      - name: namespace
-        value: openshift-pipelines
-    workspaces:
-    - name: source
-      workspace: source
-    params:
-    - name: IMAGE
-      value: image-registry.openshift-image-registry.svc:5000/$(params.namespace)/docsapp-frontend:$(params.image-tag)
-    - name: DOCKERFILE
-      value: frontend/Dockerfile
-    - name: CONTEXT
-      value: frontend
-    - name: TLS_VERIFY
-      value: "false"
-
-  - name: update-deployments
-    runAfter:
-    - build-frontend
-    taskRef:
-      name: docsapp-update-deployments
+      name: docsapp-apply-manifest
     params:
     - name: namespace
       value: $(params.namespace)
+    - name: component
+      value: {{ $component.deployment }}
     - name: image-tag
       value: $(params.image-tag)
-
----
-apiVersion: tekton.dev/v1
-kind: Task
-metadata:
-  name: docsapp-update-deployments
-  namespace: {{ .Release.Namespace }}
-spec:
-  params:
-  - name: namespace
-    type: string
-  - name: image-tag
-    type: string
-  steps:
-  - name: rollout
-    image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
-    script: |
-      #!/usr/bin/env bash
-      set -euo pipefail
-      namespace="$(params.namespace)"
-      tag="$(params.image-tag)"
-      for component in docsapp-api docsapp-s3-gateway docsapp-worker-c docsapp-frontend; do
-        image="image-registry.openshift-image-registry.svc:5000/${namespace}/${component}:${tag}"
-        oc set image "deployment/${component}" "${component}=${image}" -n "${namespace}"
-        oc rollout status "deployment/${component}" -n "${namespace}" --timeout=5m
-      done
-
-{{- if .Values.webhook.host }}
----
-# External webhook endpoint for GitHub -> Tekton EventListener.
-# The EventListener controller creates Service `el-docsapp` with port `http-listener`.
-{{ include "common.route" (dict
-     "name" "docsapp-webhook"
-     "root" .
-     "route" (dict
-       "host" .Values.webhook.host
-       "service" "el-docsapp"
-       "port" "http-listener"
-       "tls" (dict "enabled" true "termination" "edge" "insecureEdgeTerminationPolicy" "Redirect")
-       "annotations" (dict
-         "app.openshift.io/description" "DirtyDocs Tekton EventListener GitHub webhook"
-         "infra.rellomine.top/zone" "wan"))) }}
 {{- end }}
