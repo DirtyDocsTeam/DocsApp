@@ -1,0 +1,17 @@
+# DocsApp preprod values for the pipelines chart.
+# Preprod rebuilds and deploys on every push to main.
+trigger:
+  events:
+    - push
+  filter: |
+    body.ref == 'refs/heads/main'
+  revision: "$(body.after)"
+
+webhook:
+  host: webhook.preprod.dirtydocs.rellomine.top
+
+persistence:
+  storageClass: lvms-vg-hdd
+
+workspace:
+  size: 5Gi

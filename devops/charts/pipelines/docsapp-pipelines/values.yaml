@@ -1,0 +1,27 @@
+# Shared shape of the pipelines chart. Environment-specific trigger values are
+# in releases/preprod.yaml and releases/prod.yaml.
+
+# GitHub webhook -> Tekton EventListener trigger.
+# preprod: push to main; prod: release published (draft updates are ignored).
+trigger:
+  events:
+    - push
+  filter: |
+    body.ref == 'refs/heads/main'
+  revision: "$(body.after)"
+
+webhook:
+  host: ""
+
+persistence:
+  storageClass: lvms-vg-hdd
+
+workspace:
+  size: 5Gi
+
+# Rendered only when secrets.enabled is true; real values live in
+# devops/secrets/docsapp-pipelines-preprod.yaml / docsapp-pipelines-prod.yaml.
+secrets:
+  enabled: false
+  types: {}
+  data: {}

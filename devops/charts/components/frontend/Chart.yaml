@@ -1,0 +1,17 @@
+# Frontend component chart for one DocsApp environment.
+#
+#   helm template docsapp-frontend-preprod charts/components/frontend \
+#     -n docsapp-preprod -f charts/components/frontend/releases/preprod.yaml
+#   ./scripts/helm-runner.sh --chart frontend --release preprod --dry-run
+
+apiVersion: v2
+name: frontend
+description: "DocsApp Next.js web frontend: internal Service and public UI Route."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+dependencies:
+  - name: okd-common
+    version: 0.1.0
+    repository: file://../../_shared

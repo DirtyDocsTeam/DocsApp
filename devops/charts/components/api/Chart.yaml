@@ -1,0 +1,17 @@
+# Main API Plane component chart for one DocsApp environment.
+#
+#   helm template docsapp-api-preprod charts/components/api \
+#     -n docsapp-preprod -f charts/components/api/releases/preprod.yaml
+#   ./scripts/helm-runner.sh --chart api --release preprod --dry-run
+
+apiVersion: v2
+name: api
+description: "DocsApp Main API Plane (Quarkus): HTTP, gRPC, GraphQL, auth routes and worker settings."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+dependencies:
+  - name: okd-common
+    version: 0.1.0
+    repository: file://../../_shared

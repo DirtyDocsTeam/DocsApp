@@ -1,19 +1,24 @@
 # DirtyDocs operations: local Compose stand is in docker-compose.yaml; the OKD
-# deployment charts live in charts/ and are applied one chart at a time through
-# scripts/helm-runner.sh (never as a bulk install).
+# deployment charts live in charts/ and are applied one release at a time
+# through scripts/helm-runner.sh (never as a bulk install).
 #
-#   make list                         show charts, namespaces and cluster state
-#   make plan CHART=docsapp-preprod   diff one chart, apply nothing
-#   make apply CHART=docsapp-preprod  diff, confirm, apply
-#   make render CHART=docsapp-prod    render one chart locally
-#   make check                        helm lint + shared-helper freshness
+#   make list                                   show releases, namespaces and cluster state
+#   make plan CHART=api RELEASE=preprod         diff one release, apply nothing
+#   make apply CHART=api RELEASE=preprod        diff, confirm, apply
+#   make render CHART=api RELEASE=preprod       render one release locally
+#   make check                                  helm lint + shared-helper freshness
 #
-# Secrets are gitignored in secrets/<release>.yaml; see charts/README.md.
+# Component charts live in charts/components/*, the Tekton/GitHub webhook chart
+# in charts/pipelines/*. Each chart declares its releases in .helm-runner.yaml
+# and has releases/<choice>.yaml values files.
+#
+# Secrets are gitignored in secrets/<release>.yaml; see docs/secrets.md.
 
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
 CHART ?=
+RELEASE ?=
 DOMAIN ?=
 NAME ?=
 DESCRIPTION ?=
@@ -21,65 +26,83 @@ RUNNER_ARGS ?=
 
 RUNNER := ./scripts/helm-runner.sh
 
-chart_guard = test -n "$(CHART)" || { echo "set CHART=<release|charts/x/y>, e.g. make plan CHART=docsapp-preprod" >&2; exit 2; }
+chart_guard = test -n "$(CHART)" || { echo "set CHART=<chart|release>, e.g. make plan CHART=api RELEASE=preprod" >&2; exit 2; }
+release_flag = $(if $(RELEASE),--release "$(RELEASE)")
 
 CHART_YAMLS := $(wildcard charts/*/*/Chart.yaml) charts/_skeleton/Chart.yaml
 
 .PHONY: help run list plan apply render new secrets lint helpers helpers-check check
 
 help:  ## show this list
-	@printf '\nCharts are the source of truth. One chart at a time:\n\n'
+	@printf '\nCharts are the source of truth. One release at a time:\n\n'
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[38;5;117m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
-	@printf '\nVariables:  CHART=<release|charts/x/y>   DOMAIN=<charts/ subdir>   NAME=<new chart>\n'
+	@printf '\nVariables:  CHART=<chart|release>   RELEASE=<preprod|prod>   DOMAIN=<charts/ subdir>   NAME=<new chart>\n'
 	@printf '            RUNNER_ARGS="<flags>", passed to helm-runner.sh by `make run`\n'
-	@printf 'Charts with metadata: %s\n\n' "$$(ls -d charts/*/*/.helm-runner.yaml 2>/dev/null | wc -l)"
+	@printf 'Releases with metadata: %s\n\n' "$$(ls -d charts/*/*/.helm-runner.yaml 2>/dev/null | wc -l)"
 
 runner: run
 
-run:  ## helm-runner.sh as-is: pick a chart with gum, diff, apply (needs a terminal)
+run:  ## helm-runner.sh as-is: pick a release with gum, diff, apply (needs a terminal)
 	@$(RUNNER) $(RUNNER_ARGS)
 
-list:  ## every chart, its namespace, and what Helm already runs there
+list:  ## every release, its namespace, and what Helm already runs there
 	@$(RUNNER) --list
 
-plan:  ## diff one chart against the cluster, apply nothing
+plan:  ## diff one release against the cluster, apply nothing
 	@$(chart_guard)
-	@$(RUNNER) --chart "$(CHART)" --dry-run || [ $$? = 2 ]
+	@$(RUNNER) --chart "$(CHART)" $(release_flag) --dry-run || [ $$? = 2 ]
 
-apply:  ## diff, confirm, then apply one chart (needs a terminal)
+apply:  ## diff, confirm, then apply one release (needs a terminal)
 	@$(chart_guard)
-	@$(RUNNER) --chart "$(CHART)" || [ $$? = 2 ]
+	@$(RUNNER) --chart "$(CHART)" $(release_flag) || [ $$? = 2 ]
 
-render:  ## print what one chart renders, without talking to the cluster
+render:  ## print what one release renders, without talking to the cluster
 	@$(chart_guard)
+	@test -n "$(RELEASE)" || { echo "set RELEASE=<preprod|prod>, e.g. make render CHART=api RELEASE=preprod" >&2; exit 2; }
 	@set -eu; \
-	 rel="$(CHART)"; rel="$${rel#charts/}"; rel="$${rel##*/}"; \
 	 dir=""; \
 	 for f in charts/*/*/.helm-runner.yaml; do \
-	   [ "$$(yq '.release' "$$f")" = "$$rel" ] && { dir="$$(dirname "$$f")"; break; }; \
+	   d="$$(dirname "$$f")"; \
+	   if [ "$(CHART)" = "$$d" ] || [ "$(CHART)" = "$${d#charts/}" ] || [ "$(CHART)" = "$$(basename "$$d")" ] || [ "$(CHART)" = "$$(awk '/^name:/{print $$2; exit}' "$$d/Chart.yaml")" ]; then \
+	     dir="$$d"; break; \
+	   fi; \
 	 done; \
-	 [ -n "$$dir" ] || { echo "no chart named '$$rel' -- see make list" >&2; exit 1; }; \
-	 ns="$$(yq '.namespace' "$$dir/.helm-runner.yaml")"; \
-	 values=""; \
-	 if [ -f "secrets/$$rel.yaml" ]; then values="-f secrets/$$rel.yaml"; \
-	 elif [ -f "$$dir/values-secrets.example.yaml" ]; then values="-f $$dir/values-secrets.example.yaml"; fi; \
-	 helm template "$$rel" "$$dir" -n "$$ns" $$values
+	 [ -n "$$dir" ] || { echo "no chart named '$(CHART)' -- see make list" >&2; exit 1; }; \
+	 ns="$$(CHOICE="$(RELEASE)" yq -r '.releases[strenv(CHOICE)].namespace // ""' "$$dir/.helm-runner.yaml")"; \
+	 values="$$dir/releases/$(RELEASE).yaml"; \
+	 [ -n "$$ns" ] || { echo "no release '$(RELEASE)' in $$dir/.helm-runner.yaml" >&2; exit 1; }; \
+	 [ -f "$$values" ] || { echo "missing $$values" >&2; exit 1; }; \
+	 rel="$$(CHOICE="$(RELEASE)" CHART_NAME="$$(basename "$$dir")" yq -r '.releases[strenv(CHOICE)].release // (strenv(CHART_NAME) + "-" + strenv(CHOICE))' "$$dir/.helm-runner.yaml")"; \
+	 if [ -f "secrets/$$rel.yaml" ]; then values="$$values -f secrets/$$rel.yaml"; \
+	 elif [ -f "$$dir/values-secrets.example.yaml" ]; then values="$$values -f $$dir/values-secrets.example.yaml"; fi; \
+	 helm template "$$rel" "$$dir" -n "$$ns" -f $$values
 
 new:  ## scaffold a chart from charts/_skeleton
-	@test -n "$(NAME)" || { echo "set NAME=<chart>, e.g. make new NAME=my-app DOMAIN=projects" >&2; exit 2; }
+	@test -n "$(NAME)" || { echo "set NAME=<chart>, e.g. make new NAME=my-app DOMAIN=components" >&2; exit 2; }
 	@$(RUNNER) new --name "$(NAME)" $${DOMAIN:+--domain "$(DOMAIN)"} $${DESCRIPTION:+--description "$(DESCRIPTION)"}
 
-secrets:  ## which charts expect credentials, and whether a secrets/ file exists
-	@printf '\n%-30s %-8s %s\n' "CHART" "EXPECTS" "secrets/<release>.yaml"
-	@printf '%-30s %-8s %s\n' "------------------------------" "--------" "--------------------"
+secrets:  ## which component releases expect credentials, and whether a secrets file exists
+	@printf '\n%-28s %-8s %s\n' "RELEASE" "EXPECTS" "secrets/<release>.yaml"
+	@printf '%-28s %-8s %s\n' "----------------------------" "--------" "--------------------"
 	@for f in charts/*/*/.helm-runner.yaml; do \
-	  dir="$$(dirname "$$f")"; rel="$$(yq '.release' "$$f")"; \
-	  case "$$rel" in _*) continue ;; esac; \
-	  if [ -f "$$dir/values-secrets.example.yaml" ]; then exp="yes"; else exp="-"; fi; \
-	  if [ -f "secrets/$$rel.yaml" ]; then have="present"; \
-	  elif [ "$$exp" = "yes" ]; then have="MISSING (no Secret is rendered)"; \
-	  else have="-"; fi; \
-	  printf '%-30s %-8s %s\n' "$$rel" "$$exp" "$$have"; \
+	  dir="$$(dirname "$$f")"; \
+	  if [ "$$(yq '.releases // {} | length' "$$f")" -gt 0 ]; then \
+	    for choice in $$(yq -r '.releases | keys | .[]' "$$f"); do \
+	      rel="$$(CHOICE="$$choice" yq -r '.releases[strenv(CHOICE)].release' "$$f")"; \
+	      if [ -f "$$dir/values-secrets.example.yaml" ]; then exp="yes"; else exp="-"; fi; \
+	      if [ -f "secrets/$$rel.yaml" ]; then have="present"; \
+	      elif [ "$$exp" = "yes" ]; then have="MISSING (no Secret is rendered)"; \
+	      else have="-"; fi; \
+	      printf '%-28s %-8s %s\n' "$$rel" "$$exp" "$$have"; \
+	    done; \
+	  else \
+	    rel="$$(yq -r '.release // ""' "$$f")"; \
+	    if [ -f "$$dir/values-secrets.example.yaml" ]; then exp="yes"; else exp="-"; fi; \
+	    if [ -f "secrets/$$rel.yaml" ]; then have="present"; \
+	    elif [ "$$exp" = "yes" ]; then have="MISSING (no Secret is rendered)"; \
+	    else have="-"; fi; \
+	    printf '%-28s %-8s %s\n' "$$rel" "$$exp" "$$have"; \
+	  fi; \
 	done
 
 lint:  ## helm lint every chart (and the scaffold); warnings printed, errors fail

@@ -1,0 +1,13 @@
+# helm-runner metadata for the worker-c component.
+summary: "DocsApp WorkerC conversion worker: gRPC endpoint registered with the Main API"
+notes:
+  - "Apply api before this component in the same environment: docsapp-app-secrets and docsapp-api are owned by the api release"
+  - "WorkerC advertises workers.host (docsapp-worker-c) to the API; keep replicas at 1 for now"
+  - "API production mode requires TLS; WorkerC TLS is not implemented yet"
+releases:
+  preprod:
+    release: docsapp-worker-c-preprod
+    namespace: docsapp-preprod
+  prod:
+    release: docsapp-worker-c-prod
+    namespace: docsapp-prod

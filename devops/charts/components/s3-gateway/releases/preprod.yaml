@@ -1,0 +1,35 @@
+# DocsApp preprod values for the s3-gateway component.
+images:
+  docsapp-s3-gateway:
+    repository: image-registry.openshift-image-registry.svc:5000/docsapp-preprod/docsapp-s3-gateway
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+s3:
+  endpoint: "http://seaweedfs.seaweedfs.svc:8333"
+  master: "seaweedfs.seaweedfs.svc:9333"
+
+mainApiUrl: "http://docsapp-api:8080"
+
+resources:
+  docsapp-s3-gateway:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+routes:
+  docsapp-storage:
+    host: storage.preprod.dirtydocs.rellomine.top
+    service: docsapp-s3-gateway
+    port: http
+    tls:
+      enabled: true
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+    annotations:
+      app.openshift.io/description: "DirtyDocs preprod S3 Gateway external path"
+      infra.rellomine.top/zone: wan

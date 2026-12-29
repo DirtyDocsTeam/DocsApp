@@ -33,34 +33,47 @@ docker compose -f devops/docker-compose.yaml down
 
 ## Окружения OKD (Helm)
 
-Чарты препрода и прода лежат в [`charts/projects/`](charts/projects/), запуск —
-через [`scripts/helm-runner.sh`](scripts/helm-runner.sh), скопированный из
+Компоненты и пайплайны — отдельные чарты в `charts/components/*` и
+`charts/pipelines/docsapp-pipelines`. Запуск — через
+[`scripts/helm-runner.sh`](scripts/helm-runner.sh), скопированный из
 `openshift` и адаптированный под этот каталог. Конвенции — в
 [`charts/README.md`](charts/README.md).
 
-| Chart | Namespace | Назначение |
-|---|---|---|
-| `docsapp-preprod` | `docsapp-preprod` | API, S3 Gateway, Frontend, WorkerC, PostgreSQL, Tekton push-пайплайн |
-| `docsapp-prod` | `docsapp-prod` | тот же стек + Tekton release-пайплайн по `release.published` |
+| Chart | Назначение |
+|---|---|
+| `postgresql` | PostgreSQL (`docsapp-db`, PVC, `docsapp-db-credentials`) |
+| `api` | Main API Plane, HTTP/gRPC, Routes `/graphql` и `/auth`, `docsapp-app-secrets` |
+| `worker-c` | WorkerC conversion worker |
+| `s3-gateway` | S3 Gateway Plane + storage Route |
+| `frontend` | Next.js frontend + UI Route |
+| `docsapp-pipelines` | Tekton pipeline, EventListener, GitHub webhook Route, `github-secret` |
 
-SeaweedFS и Keycloak в эти чарты не входят: они cluster-wide и управляются в
+Каждый чарт объявляет выбор релиза в `.helm-runner.yaml` (`releases.preprod` /
+`releases.prod`), а значения окружения лежат в
+`charts/<domain>/<chart>/releases/preprod.yaml` и `releases/prod.yaml`.
+`helm-runner.sh --chart <chart> --release preprod` берёт release name,
+namespace и values-файл из этого выбора.
+
+SeaweedFS и Keycloak в чарты не входят: они cluster-wide и управляются в
 репозитории `openshift` (`seaweedfs` и `keycloak` namespace). Чарты только
 ссылаются на них через значения `s3.*` и `oidc.*`.
 
-Секреты в git не хранятся. Форма — `values-secrets.example.yaml` в каждом
-чарте; реальные значения кладутся в `devops/secrets/<release>.yaml` (gitignored)
-и `helm-runner.sh` подхватывает их автоматически.
+Секреты в git не хранятся. Форма — `values-secrets.example.yaml` в чарте;
+реальные значения кладутся в `devops/secrets/<release>.yaml` (gitignored), и
+`helm-runner.sh` подхватывает их автоматически. Подробнее —
+[`docs/secrets.md`](docs/secrets.md).
 
 ```sh
 cd devops
 make list
-make plan CHART=docsapp-preprod
-make render CHART=docsapp-preprod
-make apply CHART=docsapp-preprod
+make plan CHART=api RELEASE=preprod
+make render CHART=api RELEASE=preprod
+make apply CHART=api RELEASE=preprod
 make check
 ```
 
-Пайплайны в чартах: `docsapp-preprod` слушает GitHub `push` в `main`,
-`docsapp-prod` — GitHub `release` с `action == "published" &&
-release.draft == false`. Webhook-хосты задаются в `pipelines.webhook.host`;
-GitHub-секрет (`github-secret.secretToken`) — в `values-secrets.example.yaml`.
+Пайплайны: `docsapp-pipelines` с выбором `preprod` слушает GitHub `push` в
+`main`, с выбором `prod` — GitHub `release` с `action == "published" &&
+release.draft == false`. Webhook-хосты задаются в `releases/<env>.yaml`
+(`webhook.host`); GitHub-секрет (`github-secret.secretToken`) — в секретах
+`docsapp-pipelines-<env>`.

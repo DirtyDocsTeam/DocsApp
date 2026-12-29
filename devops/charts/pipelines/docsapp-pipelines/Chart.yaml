@@ -1,0 +1,17 @@
+# Tekton pipelines and GitHub webhooks for one DocsApp environment.
+#
+#   helm template docsapp-pipelines-preprod charts/pipelines/docsapp-pipelines \
+#     -n docsapp-preprod -f charts/pipelines/docsapp-pipelines/releases/preprod.yaml
+#   ./scripts/helm-runner.sh --chart docsapp-pipelines --release preprod --dry-run
+
+apiVersion: v2
+name: docsapp-pipelines
+description: "DocsApp Tekton build/deploy pipeline and GitHub EventListener webhook."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+dependencies:
+  - name: okd-common
+    version: 0.1.0
+    repository: file://../../_shared

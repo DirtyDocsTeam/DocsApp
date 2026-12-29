@@ -1,0 +1,14 @@
+# helm-runner metadata for the docsapp-pipelines chart.
+summary: "DocsApp Tekton build/deploy pipeline and GitHub EventListener webhook"
+notes:
+  - "preprod triggers on GitHub push to main; prod triggers on GitHub release with action=published and draft=false"
+  - "The GitHub webhook secret is github-secret.secretToken; credentials live in devops/secrets/docsapp-pipelines-preprod.yaml / docsapp-pipelines-prod.yaml"
+  - "The pipeline builds four images into this namespace's internal registry and updates docsapp-api, docsapp-s3-gateway, docsapp-worker-c, docsapp-frontend Deployments"
+  - "Point the GitHub webhook at https://<webhook.host>; the EventListener owns Service el-docsapp port http-listener"
+releases:
+  preprod:
+    release: docsapp-pipelines-preprod
+    namespace: docsapp-preprod
+  prod:
+    release: docsapp-pipelines-prod
+    namespace: docsapp-prod

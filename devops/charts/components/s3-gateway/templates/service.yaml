@@ -1,0 +1,6 @@
+{{ include "common.service" (dict
+     "name" "docsapp-s3-gateway"
+     "context" .
+     "selector" (dict "app" "docsapp-s3-gateway")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs S3 Gateway internal Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "http" "port" 8080 "targetPort" "http"))) }}

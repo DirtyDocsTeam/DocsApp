@@ -1,0 +1,20 @@
+# Shared shape of the frontend component. Environment-specific values are in
+# releases/preprod.yaml and releases/prod.yaml.
+
+images:
+  docsapp-frontend:
+    repository: image-registry.openshift-image-registry.svc:5000/docsapp-frontend
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+resources:
+  docsapp-frontend:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+routes: {}

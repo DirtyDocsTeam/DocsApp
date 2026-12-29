@@ -1,0 +1,17 @@
+# WorkerC conversion worker component chart for one DocsApp environment.
+#
+#   helm template docsapp-worker-c-preprod charts/components/worker-c \
+#     -n docsapp-preprod -f charts/components/worker-c/releases/preprod.yaml
+#   ./scripts/helm-runner.sh --chart worker-c --release preprod --dry-run
+
+apiVersion: v2
+name: worker-c
+description: "DocsApp WorkerC conversion worker: gRPC worker registered with the Main API."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+dependencies:
+  - name: okd-common
+    version: 0.1.0
+    repository: file://../../_shared

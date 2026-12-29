@@ -94,7 +94,10 @@ LIST_ONLY=0
 CHART_ARG=""
 NS_ARG=""
 SECRETS_ARG=""
+RELEASE_ARG=""
 PASSTHRU=()
+VALUES_FILE=""
+RELEASE_CHOICE=""
 NEW_CHART=0
 NEW_DOMAIN=""
 NEW_NAME=""
@@ -105,15 +108,17 @@ usage() {
 Pick one chart, look at the diff, apply it if you say so.
 
 Usage:
-  ./scripts/helm-runner.sh                        pick a chart, then a namespace
-  ./scripts/helm-runner.sh --chart docsapp-preprod       skip the chart picker
-  ./scripts/helm-runner.sh --chart docsapp-preprod -n docsapp-preprod --dry-run
+  ./scripts/helm-runner.sh                        pick a release, then a namespace
+  ./scripts/helm-runner.sh --chart api --release preprod
+  ./scripts/helm-runner.sh --chart docsapp-api-preprod --dry-run
   ./scripts/helm-runner.sh --list                 what there is, and where it runs
-  ./scripts/helm-runner.sh --chart docsapp-preprod -- --set pipelines.enabled=false
+  ./scripts/helm-runner.sh --chart api --release preprod -- --set replicas=2
   ./scripts/helm-runner.sh new                    scaffold a chart from charts/_skeleton
 
 Options:
-  -c, --chart <release|path>  chart to run (release name, charts/x/y, or y)
+  -c, --chart <release|chart|path>  release name, chart name/dir, or chart path
+  -r, --release <preprod|prod>      release choice from the chart's .helm-runner.yaml
+                              (required when --chart names a chart with several releases)
   -n, --namespace <ns>        namespace to install into (skips the namespace picker)
       --secrets <file>        values file holding the real credentials
                               (default: secrets/<release>.yaml when it exists)
@@ -150,6 +155,7 @@ USAGE
 while [ $# -gt 0 ]; do
   case "$1" in
     -c|--chart)      CHART_ARG="${2:-}"; shift 2 ;;
+    -r|--release)    RELEASE_ARG="${2:-}"; shift 2 ;;
     -n|--namespace)  NS_ARG="${2:-}"; shift 2 ;;
     --secrets)       SECRETS_ARG="${2:-}"; shift 2 ;;
     --no-secrets)    NO_SECRETS=1; shift ;;
@@ -289,8 +295,13 @@ INV_CHART=()
 INV_NS=()
 INV_DOMAIN=()
 INV_SUMMARY=()
+INV_VALUES=()
+INV_CHOICE=()
 
-inv_add() { INV_RELEASE+=("$1"); INV_CHART+=("$2"); INV_NS+=("$3"); INV_DOMAIN+=("$4"); INV_SUMMARY+=("$5"); }
+inv_add() {
+  INV_RELEASE+=("$1"); INV_CHART+=("$2"); INV_NS+=("$3"); INV_DOMAIN+=("$4")
+  INV_SUMMARY+=("$5"); INV_VALUES+=("$6"); INV_CHOICE+=("$7")
+}
 
 inv_index_by_release() {
   local want="$1" i
@@ -298,11 +309,23 @@ inv_index_by_release() {
   return 1
 }
 
-# One chart's metadata as JSON: `meta_of charts/projects/docsapp-preprod | jq -r .notes[]?`
+# One chart's metadata as JSON: `meta_of charts/components/api | jq -r .notes[]?`
 meta_of() { yq -o=json -I=0 '.' "$1/.helm-runner.yaml"; }
 
+# A chart may declare several deployment releases in .helm-runner.yaml:
+#
+#   releases:
+#     preprod:
+#       release: docsapp-api-preprod
+#       namespace: docsapp-preprod
+#     prod:
+#       release: docsapp-api-prod
+#       namespace: docsapp-prod
+#
+# The matching values override is <chart>/releases/<choice>.yaml. A chart
+# without a `releases` map keeps the old single `release`/`namespace` shape.
 load_inventory() {
-  local f dir name domain meta release nsp summary
+  local f dir name domain meta release nsp summary values choice
   local -a files=()
   while IFS= read -r f; do files+=("$f"); done < <(ls -1 charts/*/*/.helm-runner.yaml 2>/dev/null | sort)
 
@@ -316,13 +339,24 @@ load_inventory() {
     if ! meta="$(meta_of "$dir" 2>&1)"; then
       die "$dir/.helm-runner.yaml does not parse: $meta"
     fi
-    release="$(printf '%s' "$meta" | jq -r --arg d "$name" '.release // $d')"
-    nsp="$(printf '%s' "$meta" | jq -r --arg d "$name" '.namespace // $d')"
     summary="$(printf '%s' "$meta" | jq -r '.summary // ""')"
-    inv_add "$release" "$dir" "$nsp" "$domain" "$summary"
+
+    if [ "$(printf '%s' "$meta" | jq -r '(.releases // {}) | length')" -gt 0 ]; then
+      while IFS= read -r choice; do
+        release="$(printf '%s' "$meta" | jq -r --arg c "$choice" --arg d "$name" '.releases[$c].release // ($d + "-" + $c)')"
+        nsp="$(printf '%s' "$meta" | jq -r --arg c "$choice" --arg d "$name" '.releases[$c].namespace // .namespace // ($d + "-" + $c)')"
+        values="$dir/releases/$choice.yaml"
+        [ -f "$values" ] || die "$dir/.helm-runner.yaml declares release '$choice' but $values is missing"
+        inv_add "$release" "$dir" "$nsp" "$domain" "$summary" "$values" "$choice"
+      done < <(printf '%s' "$meta" | jq -r '.releases | keys[]')
+    else
+      release="$(printf '%s' "$meta" | jq -r --arg d "$name" '.release // $d')"
+      nsp="$(printf '%s' "$meta" | jq -r --arg d "$name" '.namespace // $d')"
+      inv_add "$release" "$dir" "$nsp" "$domain" "$summary" "" ""
+    fi
   done
 
-  dbg "inventory: ${#INV_RELEASE[@]} charts, from charts/*/*/.helm-runner.yaml"
+  dbg "inventory: ${#INV_RELEASE[@]} releases, from charts/*/*/.helm-runner.yaml"
 }
 
 # ---------------------------------------------------------------------------
@@ -385,6 +419,13 @@ chart_state() {   # <inventory index>  -> short state for the picker and --list
     fi
     return 0
   fi
+  # Charts with a releases map are intentionally installed once per release
+  # choice (preprod/prod) under distinct release names; another release of the
+  # same chart is not an "installed elsewhere" copy.
+  if [ -n "${INV_CHOICE[$1]}" ]; then
+    printf '%s[not installed]%s' "$C_STATE_NONE" "$C_RESET"
+    return 0
+  fi
   # A release under a different name that serves the same chart: route-tls is
   # installed as `openshift-routes`, and calling that "not installed" is exactly
   # how a second copy gets created. No `| head -1` on the producer: under
@@ -429,9 +470,9 @@ pick_chart() {
     --prompt.foreground "$COL_LABEL" \
     --placeholder.foreground "$COL_LABEL" \
     --unselected-prefix.foreground "$COL_LABEL" \
-    --header "chart to run   (ns= and the notes come from the chart's .helm-runner.yaml)" \
+    --header "release to run   (ns= and the notes come from the chart's .helm-runner.yaml)" \
     --placeholder "filter…" \
-    --prompt "chart> "
+    --prompt "release> "
 }
 
 choose_namespace() {   # <release> <chart-default-ns>
@@ -502,6 +543,7 @@ ensure_dependencies() {
 render_count() {
   local release="$1" chart="$2" nsp="$3" out
   local -a args=(-n "$nsp")
+  [ -n "$VALUES_FILE" ] && args+=(-f "$VALUES_FILE")
   [ -n "$SECRETS_FILE" ] && args+=(-f "$SECRETS_FILE")
   if ! out="$(helm template "$release" "$chart" "${args[@]}" 2>&1 >/dev/null)"; then
     err "$chart does not render:"
@@ -593,6 +635,40 @@ resolve_secrets() {
 check_existing() {   # may rewrite RELEASE and NAMESPACE
   load_releases
   local deps
+
+  # Charts with a releases map (preprod/prod) are expected to have several
+  # releases of the same chart in different namespaces; only the selected
+  # release name matters here.
+  if [ -n "$RELEASE_CHOICE" ]; then
+    local installed_in
+    installed_in="$(release_ns "$RELEASE")"
+    if [ -z "$installed_in" ]; then
+      dbg "release $RELEASE is not installed"
+      return 0
+    fi
+    if [ "$installed_in" = "$NAMESPACE" ]; then
+      say "release $RELEASE already runs in $NAMESPACE -- this run is an upgrade of it"
+      return 0
+    fi
+    warn "release $RELEASE is deployed in $installed_in, not in $NAMESPACE"
+    if [ "$USE_GUM" != 1 ] || [ "$ASSUME_YES" = 1 ]; then
+      warn "continuing with $RELEASE in $NAMESPACE (no prompt available); -n <ns> targets the existing release"
+      return 0
+    fi
+    local pick_action
+    pick_action="$(gum choose --height 8 --header.foreground "$COL_LABEL" \
+      --header "release $RELEASE is deployed in $installed_in" \
+      "continue with $RELEASE in $NAMESPACE" \
+      "switch to $RELEASE in namespace $installed_in (manage the existing one)" \
+      "abort")" || { say "cancelled"; exit 130; }
+    case "$pick_action" in
+      continue*) : ;;
+      switch\ to*) NAMESPACE="$installed_in"; ok "managing release $RELEASE in $NAMESPACE instead" ;;
+      *) say "cancelled"; exit 130 ;;
+    esac
+    return 0
+  fi
+
   deps="$(chart_deployments "$CHART")"
   [ -n "$deps" ] || { dbg "no Helm release of this chart on the cluster"; return 0; }
 
@@ -677,6 +753,7 @@ compute_diff() {
   if [ "$HAVE_DIFF_PLUGIN" = 1 ]; then
     args=(diff upgrade "$RELEASE" "$CHART" -n "$NAMESPACE" --allow-unreleased --reset-values --detailed-exitcode)
     [ "${#TAKE_OWNERSHIP[@]}" -gt 0 ] && args+=("${TAKE_OWNERSHIP[@]}")
+    [ -n "$VALUES_FILE" ] && args+=(-f "$VALUES_FILE")
     [ -n "$SECRETS_FILE" ] && args+=(-f "$SECRETS_FILE")
     [ "${#PASSTHRU[@]}" -gt 0 ] && args+=("${PASSTHRU[@]}")
     local rc=0
@@ -694,6 +771,7 @@ compute_diff() {
 
   local live="$TMP/live.yaml" fresh="$TMP/fresh.yaml" current
   local -a targs=("$RELEASE" "$CHART" -n "$NAMESPACE")
+  [ -n "$VALUES_FILE" ] && targs+=(-f "$VALUES_FILE")
   [ -n "$SECRETS_FILE" ] && targs+=(-f "$SECRETS_FILE")
   [ "${#PASSTHRU[@]}" -gt 0 ] && targs+=("${PASSTHRU[@]}")
   dbg_cmd helm template "${targs[@]}"
@@ -773,6 +851,7 @@ apply_release() {
       warn "this helm has no --force-conflicts; the apply may be refused on a field someone else owns"
     fi
   fi
+  [ -n "$VALUES_FILE" ] && args+=(-f "$VALUES_FILE")
   [ -n "$SECRETS_FILE" ] && args+=(-f "$SECRETS_FILE")
   [ "${#PASSTHRU[@]}" -gt 0 ] && args+=("${PASSTHRU[@]}")
   dbg_cmd helm "${args[@]}"
@@ -1036,29 +1115,72 @@ else
   export HELM_DIFF_COLOR=false
 fi
 
-# ---- which chart
+# ---- which chart and release
 
 IDX=""
 if [ -n "$CHART_ARG" ]; then
   want="${CHART_ARG%/}"
   IDX="$(inv_index_by_release "$want" || true)"
   if [ -z "$IDX" ]; then
+    matches=()
     for i in "${!INV_CHART[@]}"; do
       c="${INV_CHART[$i]}"
-      if [ "$c" = "$want" ] || [ "${c#charts/}" = "$want" ] || [ "$(basename "$c")" = "$want" ]; then
-        IDX="$i"; break
+      chart_name="$(awk '/^name:/{print $2; exit}' "$c/Chart.yaml" 2>/dev/null || true)"
+      if [ "$c" = "$want" ] || [ "${c#charts/}" = "$want" ] || [ "$(basename "$c")" = "$want" ] || [ "$chart_name" = "$want" ]; then
+        matches+=("$i")
       fi
     done
+    [ "${#matches[@]}" -gt 0 ] || die "no such chart or release: $CHART_ARG (try --list)"
+
+    if [ -n "$RELEASE_ARG" ]; then
+      for i in "${matches[@]}"; do
+        if [ "${INV_CHOICE[$i]}" = "$RELEASE_ARG" ] || [ "${INV_RELEASE[$i]}" = "$RELEASE_ARG" ]; then
+          IDX="$i"; break
+        fi
+      done
+      if [ -z "$IDX" ]; then
+        choices=""
+        for i in "${matches[@]}"; do
+          [ -n "${INV_CHOICE[$i]}" ] && choices+="${choices:+, }${INV_CHOICE[$i]}"
+        done
+        die "chart $CHART_ARG has no release '$RELEASE_ARG'${choices:+ (choices: $choices)}"
+      fi
+    elif [ "${#matches[@]}" -eq 1 ]; then
+      IDX="${matches[0]}"
+    else
+      choices=""
+      for i in "${matches[@]}"; do
+        [ -n "${INV_CHOICE[$i]}" ] && choices+="${choices:+, }${INV_CHOICE[$i]}"
+      done
+      if [ "$USE_GUM" = 1 ]; then
+        local_labels=()
+        for i in "${matches[@]}"; do
+          local_labels+=("${INV_CHOICE[$i]}  ${INV_RELEASE[$i]}  ns=${INV_NS[$i]}")
+        done
+        picked="$(printf '%s\n' "${local_labels[@]}" | gum choose --height 10 \
+          --header.foreground "$COL_LABEL" \
+          --header "release for $(basename "${CHART_ARG%/}")")" || { say "cancelled"; exit 130; }
+        picked="$(printf '%s' "$picked" | strip_ansi)"
+        picked_choice="${picked%% *}"
+        for i in "${matches[@]}"; do
+          [ "${INV_CHOICE[$i]}" = "$picked_choice" ] && { IDX="$i"; break; }
+        done
+      else
+        die "chart $CHART_ARG has several releases; pass --release <${choices}>, or use one of: $(for i in "${matches[@]}"; do printf '%s ' "${INV_RELEASE[$i]}"; done)"
+      fi
+      [ -n "$IDX" ] || die "could not map the release choice for $CHART_ARG"
+    fi
+  elif [ -n "$RELEASE_ARG" ] && [ -n "${INV_CHOICE[$IDX]}" ] && [ "${INV_CHOICE[$IDX]}" != "$RELEASE_ARG" ] && [ "${INV_RELEASE[$IDX]}" != "$RELEASE_ARG" ]; then
+    die "release ${INV_RELEASE[$IDX]} is '${INV_CHOICE[$IDX]}', not '$RELEASE_ARG'"
   fi
-  [ -n "$IDX" ] || die "no such chart: $CHART_ARG (try --list)"
 else
   if [ "$USE_GUM" != 1 ]; then
-    die "no terminal to pick a chart on: pass --chart <release>, or --list to see them"
+    die "no terminal to pick a release on: pass --chart <chart> --release <choice>, or --list to see them"
   fi
   picked="$(pick_chart)" || { say "cancelled"; exit 130; }
   picked="$(printf '%s' "$picked" | strip_ansi)"
   [ -n "$picked" ] || { say "cancelled"; exit 130; }
-  IDX="$(inv_index_by_release "${picked%% *}")" || die "could not map the selection back to a chart: $picked"
+  IDX="$(inv_index_by_release "${picked%% *}")" || die "could not map the selection back to a release: $picked"
 fi
 
 RELEASE="${INV_RELEASE[$IDX]}"
@@ -1066,6 +1188,8 @@ CHART="${INV_CHART[$IDX]}"
 DEFAULT_NS="${INV_NS[$IDX]}"
 DOMAIN="${INV_DOMAIN[$IDX]}"
 SUMMARY="${INV_SUMMARY[$IDX]}"
+VALUES_FILE="${INV_VALUES[$IDX]}"
+RELEASE_CHOICE="${INV_CHOICE[$IDX]}"
 
 [ -d "$CHART" ] || die "$CHART does not exist"
 
@@ -1083,11 +1207,12 @@ if [ "$USE_GUM" = 1 ]; then
   [ "$NAMESPACE" = "$DEFAULT_NS" ] || ns_note="   (.helm-runner.yaml says $DEFAULT_NS)"
   gum style --border rounded --border-foreground "$COL_BORDER" --padding "0 1" --margin "1 1" \
     "release    $RELEASE" \
-    "chart      $CHART" \
+    "chart      $CHART${RELEASE_CHOICE:+  ($RELEASE_CHOICE)}" \
     "namespace  $NAMESPACE$ns_note" \
-    "domain     $DOMAIN"
+    "domain     $DOMAIN" \
+    "values     ${VALUES_FILE:-chart values.yaml}"
 else
-  printf '\n== %s -> %s   (%s)\n' "$RELEASE" "$NAMESPACE" "$CHART"
+  printf '\n== %s -> %s   (%s%s)\n' "$RELEASE" "$NAMESPACE" "$CHART" "${RELEASE_CHOICE:+, $RELEASE_CHOICE}"
 fi
 say "$SUMMARY"
 

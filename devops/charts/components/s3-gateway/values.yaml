@@ -1,0 +1,27 @@
+# Shared shape of the S3 Gateway component. Environment-specific values are in
+# releases/preprod.yaml and releases/prod.yaml.
+
+images:
+  docsapp-s3-gateway:
+    repository: image-registry.openshift-image-registry.svc:5000/docsapp-s3-gateway
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+# Cluster-wide SeaweedFS (managed in openshift/charts/cluster-storage/seaweedfs).
+s3:
+  endpoint: "http://seaweedfs.seaweedfs.svc:8333"
+  master: "seaweedfs.seaweedfs.svc:9333"
+
+mainApiUrl: "http://docsapp-api:8080"
+
+resources:
+  docsapp-s3-gateway:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+routes: {}

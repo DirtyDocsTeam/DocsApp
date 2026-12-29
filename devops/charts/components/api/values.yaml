@@ -1,0 +1,43 @@
+# Shared shape of the API component. Environment-specific values are in
+# releases/preprod.yaml and releases/prod.yaml.
+
+images:
+  docsapp-api:
+    repository: image-registry.openshift-image-registry.svc:5000/docsapp-api
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+database:
+  name: dirtydocs
+  host: docsapp-db
+  port: 5432
+
+# Cluster-wide Keycloak (managed in openshift/charts/cluster-system/keycloak).
+# The browser reaches the public issuer directly.
+oidc:
+  authServerUrl: "https://keycloak.rellomine.top/realms/okd"
+  clientId: "docsapp-api"
+
+workers:
+  # The API refuses to start in production mode with TLS disabled.
+  # WorkerC does not implement TLS yet; keep this true for the target contract.
+  tlsEnabled: true
+
+resources:
+  docsapp-api:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+routes: {}
+
+# Rendered only when secrets.enabled is true; real values live in
+# devops/secrets/docsapp-api-preprod.yaml / docsapp-api-prod.yaml.
+secrets:
+  enabled: false
+  types: {}
+  data: {}

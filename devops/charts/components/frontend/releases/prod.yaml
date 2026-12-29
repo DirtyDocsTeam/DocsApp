@@ -1,0 +1,29 @@
+# DocsApp prod values for the frontend component.
+images:
+  docsapp-frontend:
+    repository: image-registry.openshift-image-registry.svc:5000/docsapp-prod/docsapp-frontend
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+resources:
+  docsapp-frontend:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+routes:
+  docsapp:
+    host: dirtydocs.rellomine.top
+    service: docsapp-frontend
+    port: http
+    tls:
+      enabled: true
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+    annotations:
+      app.openshift.io/description: "DirtyDocs prod web UI"
+      infra.rellomine.top/zone: wan
