@@ -31,13 +31,14 @@ components:
     testTask: docsapp-frontend-test
 
 # GitHub webhook -> Tekton EventListener trigger.
-# preprod: push to main; prod: release published (draft updates are ignored).
+# Both preprod and prod deploy on a published GitHub release; draft edits and
+# other release actions are filtered out.
 trigger:
   events:
-    - push
+    - release
   filter: |
-    body.ref == 'refs/heads/main'
-  revision: "$(body.after)"
+    body.action == 'published' && body.release.draft == false
+  revision: "$(body.release.tag_name)"
 
 webhook:
   host: ""

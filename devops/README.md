@@ -77,8 +77,9 @@ make check
 `docsapp-worker-c-build-test-deploy`, `docsapp-frontend-build-test-deploy`) со
 стадиями `git-clone → test → buildah (Dockerfile) → helm-release` (Helm upgrade
 соответствующего чарта с `--set images.<component>.tag=<revision>`, без файла
-секретов; `--reuse-values` сохраняет существующие значения релиза/Secret). С выбором `preprod` чарт слушает GitHub `push` в `main`, с выбором
-`prod` — GitHub `release` с `action == "published" && release.draft == false`.
+секретов; `--reuse-values` сохраняет существующие значения релиза/Secret).
+И `preprod`, и `prod` слушают GitHub `release` с `action == "published" &&
+release.draft == false`.
 Webhook-хосты задаются в `releases/<env>.yaml` (`webhook.host`);
 GitHub-секрет (`github-secret.secretToken`) — в секретах
 `docsapp-pipelines-<env>`.

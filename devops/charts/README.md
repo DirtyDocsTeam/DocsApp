@@ -155,8 +155,9 @@ release values (including Secret data) are reused. The TriggerTemplate creates
 one `PipelineRun` per component for every matching GitHub event. `postgresql` is
 a stock-image chart and has no build pipeline.
 
-Preprod pipeline triggers on GitHub `push` to `main`; prod pipeline triggers on
-GitHub `release` with `action == "published" && release.draft == false`.
+Preprod and prod pipelines both trigger on GitHub `release` with
+`action == "published" && release.draft == false` (same release flow; draft
+edits and other release actions are ignored).
 Sub-issue #44 (`build-and-put-static-s3`) is not part of these container
 pipelines yet: the frontend currently runs as a Next.js server, not as a static
 export uploaded to S3.

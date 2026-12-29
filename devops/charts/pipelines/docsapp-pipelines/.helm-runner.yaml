@@ -1,7 +1,7 @@
 # helm-runner metadata for the docsapp-pipelines chart.
 summary: "DocsApp Tekton pipelines: one build-test-deploy Pipeline per component + GitHub webhook"
 notes:
-  - "preprod triggers on GitHub push to main; prod triggers on GitHub release with action=published and draft=false"
+  - "preprod and prod trigger on GitHub release with action=published and draft=false (draft edits are ignored)"
   - "Pipelines: docsapp-api-build-test-deploy, docsapp-s3-gateway-build-test-deploy, docsapp-worker-c-build-test-deploy, docsapp-frontend-build-test-deploy"
   - "Each Pipeline runs: git-clone -> component test -> buildah (Dockerfile) -> helm-release (helm upgrade of the component chart without secrets; --reuse-values keeps existing release values/Secret)"
   - "The GitHub webhook secret is github-secret.secretToken; credentials live in devops/secrets/docsapp-pipelines-preprod.yaml / docsapp-pipelines-prod.yaml"
