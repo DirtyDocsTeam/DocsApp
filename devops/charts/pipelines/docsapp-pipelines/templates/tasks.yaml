@@ -1,7 +1,8 @@
 # Shared tasks for the per-component build-test-deploy pipelines.
 #
 # Tests map to the stack of each component; the image tag update in
-# docsapp-helm-release is the "apply new tag" step.
+# docsapp-helm-release upgrades the corresponding component Helm release without
+# a secrets values file (--reuse-values keeps the existing release values/Secret).
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
@@ -100,24 +101,62 @@ metadata:
   name: docsapp-helm-release
   namespace: {{ .Release.Namespace }}
 spec:
-  description: "Release the built image tag to one Helm-managed component Deployment and wait for rollout."
+  description: "Upgrade one component Helm release with the new image tag (no secrets values passed)."
+  workspaces:
+  - name: source
+    description: Cloned monorepo with devops/charts
   params:
   - name: namespace
     type: string
   - name: component
     type: string
-    description: "Deployment and container name (also the image repository name)"
+    description: "Component image/deployment name (docsapp-api, docsapp-s3-gateway, ...)"
   - name: image-tag
     type: string
+  - name: chart-dir
+    type: string
+    description: "Path to the component chart inside the repository"
+  - name: values-file
+    type: string
+    description: "Environment values file relative to chart-dir"
+  - name: release-name
+    type: string
+    description: "Helm release name installed for this environment"
   steps:
   - name: release
-    image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+    image: alpine/helm:3.17.3
+    workingDir: $(workspaces.source.path)
     script: |
-      #!/usr/bin/env bash
-      set -euo pipefail
-      namespace="$(params.namespace)"
-      component="$(params.component)"
-      tag="$(params.image-tag)"
-      image="image-registry.openshift-image-registry.svc:5000/${namespace}/${component}:${tag}"
-      oc set image "deployment/${component}" "${component}=${image}" -n "${namespace}"
-      oc rollout status "deployment/${component}" -n "${namespace}" --timeout=5m
+      #!/bin/sh
+      set -eu
+      work="$(mktemp -d)"
+      trap 'rm -rf "$work"' EXIT
+      export HELM_CACHE_HOME="$work/cache"
+      export HELM_CONFIG_HOME="$work/config"
+      export HELM_DATA_HOME="$work/data"
+      export KUBECONFIG="$work/kubeconfig"
+      cat > "$KUBECONFIG" <<EOF
+      apiVersion: v1
+      kind: Config
+      clusters:
+      - name: in-cluster
+        cluster:
+          server: https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT}
+          certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      contexts:
+      - name: in-cluster
+        context:
+          cluster: in-cluster
+          namespace: $(params.namespace)
+          user: in-cluster
+      current-context: in-cluster
+      users:
+      - name: in-cluster
+        user:
+          tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      EOF
+      helm upgrade --install --reuse-values --wait --timeout 5m \
+        --namespace "$(params.namespace)" \
+        --values "$(params.chart-dir)/$(params.values-file)" \
+        --set-string "images.$(params.component).tag=$(params.image-tag)" \
+        "$(params.release-name)" "$(params.chart-dir)"

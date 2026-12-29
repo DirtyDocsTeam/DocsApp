@@ -1,5 +1,5 @@
 # One Pipeline per buildable component:
-#   fetch-repository -> test -> build (Dockerfile via buildah) -> helm-release (new image tag)
+#   fetch-repository -> test -> build (Dockerfile via buildah) -> helm-release (upgrade component chart)
 #
 # Each Pipeline is independent and gets its own PipelineRun from the
 # TriggerTemplate below. PostgreSQL is a stock-image chart and has no build
@@ -90,6 +90,9 @@ spec:
     - build
     taskRef:
       name: docsapp-helm-release
+    workspaces:
+    - name: source
+      workspace: source
     params:
     - name: namespace
       value: $(params.namespace)
@@ -97,4 +100,10 @@ spec:
       value: {{ $component.deployment }}
     - name: image-tag
       value: $(params.image-tag)
+    - name: chart-dir
+      value: devops/charts/components/{{ $component.name }}
+    - name: values-file
+      value: releases/{{ $.Values.environment }}.yaml
+    - name: release-name
+      value: docsapp-{{ $component.name }}-{{ $.Values.environment }}
 {{- end }}

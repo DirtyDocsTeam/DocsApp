@@ -147,10 +147,13 @@ component:
 - `docsapp-frontend-build-test-deploy`
 
 Each pipeline is `git-clone → test (component stack) → build (buildah from the
-component Dockerfile) → helm-release (update the component Deployment image
-tag and wait for rollout)`. The TriggerTemplate creates one `PipelineRun` per
-component for every matching GitHub event. `postgresql` is a stock-image chart
-and has no build pipeline.
+component Dockerfile) → helm-release`. The last step runs
+`helm upgrade --install --reuse-values` for the corresponding component chart
+with `--set images.<component>.tag=<revision>` and the environment values file
+`releases/<environment>.yaml`; no secrets values file is passed, existing
+release values (including Secret data) are reused. The TriggerTemplate creates
+one `PipelineRun` per component for every matching GitHub event. `postgresql` is
+a stock-image chart and has no build pipeline.
 
 Preprod pipeline triggers on GitHub `push` to `main`; prod pipeline triggers on
 GitHub `release` with `action == "published" && release.draft == false`.

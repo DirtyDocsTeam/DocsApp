@@ -1,6 +1,8 @@
 # DocsApp prod values for the pipelines chart.
 # Prod builds and deploys only when a GitHub release is published; draft edits
 # and other release actions are filtered out.
+environment: prod
+
 trigger:
   events:
     - release

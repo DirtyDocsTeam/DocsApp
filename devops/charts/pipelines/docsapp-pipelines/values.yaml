@@ -1,6 +1,10 @@
 # Shared shape of the pipelines chart. Environment-specific trigger values are
 # in releases/preprod.yaml and releases/prod.yaml.
 
+# Environment name; selects releases/<environment>.yaml of each component chart
+# when the helm-release task upgrades its Helm release.
+environment: preprod
+
 # One pipeline per buildable component. Paths are relative to the repository
 # root (the git-clone workspace); Deployment/container name equals the component
 # image repository name (`image-registry.../<namespace>/<name>:<tag>`).

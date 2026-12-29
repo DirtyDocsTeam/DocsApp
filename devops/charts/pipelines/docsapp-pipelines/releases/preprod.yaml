@@ -1,5 +1,7 @@
 # DocsApp preprod values for the pipelines chart.
 # Preprod rebuilds and deploys on every push to main.
+environment: preprod
+
 trigger:
   events:
     - push
