@@ -22,6 +22,11 @@
 *.keystore
 secrets.json
 secrets/
+# Keep the devops/secrets directory itself in git, but ignore every real secret
+# file inside it; only the placeholder is tracked.
+!devops/secrets/
+devops/secrets/*
+!devops/secrets/.gitkeep
 **/appsettings.local.json
 **/appsettings.*.local.json
 **/k8s/**/*secret*.yaml
