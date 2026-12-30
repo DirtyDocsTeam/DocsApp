@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-db
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs PostgreSQL database"
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: docsapp-db
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: docsapp-db
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-db
+        image: {{ include "common.image" .Values.images.postgresql }}
+        ports:
+        - containerPort: 5432
+          name: postgresql
+        env:
+        - name: POSTGRESQL_DATABASE
+          value: {{ .Values.database.name | quote }}
+        - name: POSTGRESQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-db-credentials
+              key: POSTGRESQL_USER
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-db-credentials
+              key: POSTGRESQL_PASSWORD
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-db") | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/pgsql/data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: docsapp-db-data

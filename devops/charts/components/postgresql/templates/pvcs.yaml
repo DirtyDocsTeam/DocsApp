@@ -1,0 +1,11 @@
+{{- with .Values.persistence.claims }}
+{{- $class := $.Values.persistence.storageClass }}
+{{- range $name, $claim := . }}
+---
+{{ include "common.pvc" (dict
+     "name" $name
+     "size" (required (printf "persistence.claims.%s.size is required" $name) $claim.size)
+     "storageClass" ($claim.storageClass | default $class)
+     "context" $) }}
+{{- end }}
+{{- end }}

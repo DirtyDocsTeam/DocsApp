@@ -1,0 +1,27 @@
+# The skeleton: what `./scripts/helm-runner.sh new` copies.
+#
+# It is a real chart, not a placeholder: `helm lint charts/_skeleton` and
+# `helm template skeleton charts/_skeleton -n skeleton` work, so what you copy is
+# known to render before you touch it. Nothing installs it: helm-runner.sh walks
+# charts/<domain>/<chart>/, so charts/_skeleton is not in its inventory, and it has
+# no `.helm-runner.yaml` of the installable kind -- the one it does carry is the
+# template `new` copies.
+#
+# What `new` changes in the copy: the name, the description, the object names
+# (every `skeleton` becomes your chart's name), and the `file://` path below,
+# because the copy sits one level deeper (charts/<domain>/<chart>, not
+# charts/_skeleton).
+apiVersion: v2
+name: skeleton
+description: "The skeleton chart: copied by helm-runner.sh new, then edited by hand."
+type: application
+version: 0.1.0
+appVersion: ""
+
+dependencies:
+  # Shared template helpers: charts/_shared, a Helm library chart, vendored into
+  # charts/ as okd-common-<version>.tgz by `helm dependency build`
+  # (scripts/sync-helpers.sh runs it for every chart). Never edit the .tgz.
+  - name: okd-common
+    version: 0.1.0
+    repository: file://../_shared

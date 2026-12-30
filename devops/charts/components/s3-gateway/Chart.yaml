@@ -1,0 +1,17 @@
+# S3 Gateway Plane component chart for one DocsApp environment.
+#
+#   helm template docsapp-s3-gateway-preprod charts/components/s3-gateway \
+#     -n docsapp-preprod -f charts/components/s3-gateway/releases/preprod.yaml
+#   ./scripts/helm-runner.sh --chart s3-gateway --release preprod --dry-run
+
+apiVersion: v2
+name: s3-gateway
+description: "DocsApp S3 Gateway Plane (Go): external storage Route and internal S3/API endpoints."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+dependencies:
+  - name: okd-common
+    version: 0.1.0
+    repository: file://../../_shared

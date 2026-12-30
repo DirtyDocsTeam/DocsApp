@@ -1,0 +1,15 @@
+# helm-runner metadata for the postgresql component.
+# Each key under `releases` is a release choice backed by
+# releases/<choice>.yaml and a distinct Helm release/namespace.
+summary: "PostgreSQL database for a DocsApp environment"
+notes:
+  - "Apply this component before api: both live in the same environment namespace and api reads docsapp-db-credentials"
+  - "The namespace is created by helm-runner (--create-namespace); this chart renders no Namespace object"
+  - "Credentials: devops/secrets/docsapp-db-preprod.yaml / devops/secrets/docsapp-db-prod.yaml"
+releases:
+  preprod:
+    release: docsapp-db-preprod
+    namespace: docsapp-preprod
+  prod:
+    release: docsapp-db-prod
+    namespace: docsapp-prod

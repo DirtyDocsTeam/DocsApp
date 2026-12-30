@@ -1,0 +1,20 @@
+# DocsApp preprod values for the pipelines chart.
+# Preprod builds and deploys on a published GitHub release (same release flow
+# as prod; draft edits and other release actions are filtered out).
+environment: preprod
+
+trigger:
+  events:
+    - release
+  filter: |
+    body.action == 'published' && body.release.draft == false
+  revision: "$(body.release.tag_name)"
+
+webhook:
+  host: webhook.preprod.dirtydocs.rellomine.top
+
+persistence:
+  storageClass: lvms-vg-hdd
+
+workspace:
+  size: 5Gi

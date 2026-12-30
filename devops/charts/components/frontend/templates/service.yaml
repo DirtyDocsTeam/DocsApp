@@ -1,0 +1,6 @@
+{{ include "common.service" (dict
+     "name" "docsapp-frontend"
+     "context" .
+     "selector" (dict "app" "docsapp-frontend")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs frontend internal Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "http" "port" 80 "targetPort" "http"))) }}

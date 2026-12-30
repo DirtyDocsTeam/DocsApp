@@ -1,0 +1,93 @@
+# One workload, its Service, its Route, its namespace, and an empty Secret shape.
+#
+# Release namespace: skeleton (the chart's own namespace, one per application)
+#
+# This file is the whole point of the skeleton: the knobs live here and nowhere
+# else, so a chart can be read by reading values.yaml. Templates hold the
+# manifests as the cluster runs them, byte for byte, with Go actions only for the
+# values below -- labels, ports, probes, env and object names are not settings,
+# and templating them turns every diff into noise.
+#
+# A new chart is a copy of this one:
+#
+#   ./scripts/helm-runner.sh new                 # gum: domain, name, description
+#   ./scripts/helm-runner.sh new --domain workloads --name my-app --description "..."
+#
+# then edit this file and templates/*.yaml by hand. Nothing regenerates them.
+#
+#   helm template skeleton charts/_skeleton -n skeleton
+
+# Create the namespace. `--create-namespace` (which helm-runner.sh passes) does it
+# too; the object is here so `helm template | oc apply` reproduces the chart
+# without Helm's help.
+namespace:
+  create: true
+
+# Every container image, keyed `<workload>-<container>`. An empty `tag` writes the
+# image without one, which kubelet reads as :latest -- pin a tag or a digest for
+# anything you would not want moving under you.
+images:
+  skeleton-app:
+    repository: quay.io/example/skeleton
+    tag: ""
+    digest: ""
+
+# Deployment replica count. 0 is a legitimate value here: several charts in this
+# tree reproduce a workload that is deliberately stopped on the cluster.
+replicas: 1
+
+# Storage. The three StorageClasses are NOT interchangeable (one thin pool on
+# sdb, an NFS export of the same node, and KubeVirt host paths) -- leaving
+# `storageClass` empty means "whatever the cluster default is", which is
+# `lvms-container-vg` today.
+#
+# `claims` renders one PersistentVolumeClaim per entry, through common.pvc. Empty
+# means no PVC at all, which is why the skeleton renders four objects and not five.
+persistence:
+  storageClass: lvms-vg-hdd
+  claims: {}
+  # claims:
+  #   skeleton-data:
+  #     size: 5Gi
+  #     storageClass: lvms-container-vg   # only when it differs from the default above
+
+# Routes, through common.route. The `cert-manager.io/common-name` annotation is
+# generated from `host`, so the certificate and the Route cannot drift apart.
+routes:
+  skeleton:
+    host: skeleton.apps.okd.home
+    service: skeleton-server
+    port: http
+    tls:
+      enabled: true
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+    annotations:
+      app.openshift.io/description: "Skeleton public Route"
+      infra.rellomine.top/zone: wan
+
+# Container requests/limits, keyed the same way as `images`. Omit what the
+# manifest did not have: a scheduler default is not the same statement as an
+# explicit one, and a rebuild should not invent numbers.
+resources:
+  skeleton-app: {}
+  # skeleton-app:
+  #   requests:
+  #     cpu: 100m
+  #     memory: 128Mi
+  #   limits:
+  #     memory: 512Mi
+
+# Credentials. `enabled: false` renders no Secret at all, which is the state of
+# every chart whose secrets are real: the values are not in this tree, they are
+# in devops/secrets/<release>.yaml (gitignored) and helm-runner.sh passes them
+# with -f. See docs/secrets.md.
+#
+# `namespace` is only for a Secret that must live outside the release namespace
+# (openshift-config for the OAuth client, for instance). Empty means "this
+# release's namespace".
+secrets:
+  enabled: false
+  namespace: ""
+  types: {}
+  data: {}

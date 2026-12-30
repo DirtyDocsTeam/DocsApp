@@ -1,0 +1,35 @@
+# Shared shape of the PostgreSQL component. Environment-specific values are in
+# releases/preprod.yaml and releases/prod.yaml; helm-runner selects one with
+# --release preprod|prod and passes it as -f.
+
+images:
+  postgresql:
+    repository: registry.redhat.io/rhel9/postgresql-15
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+database:
+  name: dirtydocs
+
+persistence:
+  storageClass: lvms-vg-hdd
+  claims:
+    docsapp-db-data:
+      size: 5Gi
+
+resources:
+  docsapp-db:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# Rendered only when secrets.enabled is true; real values live in
+# devops/secrets/docsapp-db-preprod.yaml / docsapp-db-prod.yaml.
+secrets:
+  enabled: false
+  types: {}
+  data: {}

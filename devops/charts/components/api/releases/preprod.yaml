@@ -1,0 +1,54 @@
+# DocsApp preprod values for the api component.
+images:
+  docsapp-api:
+    repository: image-registry.openshift-image-registry.svc:5000/docsapp-preprod/docsapp-api
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+database:
+  name: dirtydocs
+  host: docsapp-db
+  port: 5432
+
+oidc:
+  authServerUrl: "https://keycloak.rellomine.top/realms/okd"
+  clientId: "docsapp-api"
+
+workers:
+  tlsEnabled: true
+
+resources:
+  docsapp-api:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+routes:
+  docsapp-graphql:
+    host: preprod.dirtydocs.rellomine.top
+    path: /graphql
+    service: docsapp-api
+    port: http
+    tls:
+      enabled: true
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+    annotations:
+      app.openshift.io/description: "DirtyDocs preprod GraphQL and WebSocket endpoint"
+      infra.rellomine.top/zone: wan
+  docsapp-auth:
+    host: preprod.dirtydocs.rellomine.top
+    path: /auth
+    service: docsapp-api
+    port: http
+    tls:
+      enabled: true
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+    annotations:
+      app.openshift.io/description: "DirtyDocs preprod OIDC login/register/logout facade"
+      infra.rellomine.top/zone: wan

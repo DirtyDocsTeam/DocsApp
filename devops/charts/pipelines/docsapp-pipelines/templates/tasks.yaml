@@ -1,0 +1,162 @@
+# Shared tasks for the per-component build-test-deploy pipelines.
+#
+# Tests map to the stack of each component; the image tag update in
+# docsapp-helm-release upgrades the corresponding component Helm release without
+# a secrets values file (--reuse-values keeps the existing release values/Secret).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: docsapp-api-test
+  namespace: {{ .Release.Namespace }}
+spec:
+  description: "Run API tests (Gradle wrapper) from the cloned repository."
+  workspaces:
+  - name: source
+    description: Cloned monorepo
+  steps:
+  - name: test
+    image: registry.access.redhat.com/ubi9/openjdk-21:1.24
+    workingDir: $(workspaces.source.path)
+    script: |
+      #!/bin/sh
+      set -eu
+      cd backend/api
+      sh gradlew --no-daemon test -Dquarkus.quinoa=false
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: docsapp-s3-gateway-test
+  namespace: {{ .Release.Namespace }}
+spec:
+  description: "Run S3 Gateway Go tests."
+  workspaces:
+  - name: source
+    description: Cloned monorepo
+  steps:
+  - name: test
+    image: golang:1.26.1-alpine
+    workingDir: $(workspaces.source.path)
+    script: |
+      #!/bin/sh
+      set -eu
+      cd backend/s3-gateway
+      go test ./...
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: docsapp-worker-c-test
+  namespace: {{ .Release.Namespace }}
+spec:
+  description: "Run WorkerC .NET tests when a test project exists; otherwise compile the host."
+  workspaces:
+  - name: source
+    description: Cloned monorepo
+  steps:
+  - name: test
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    workingDir: $(workspaces.source.path)
+    script: |
+      #!/bin/sh
+      set -eu
+      project="backend/workers/WorkerC/src/WorkerC.Host/WorkerC.Host.csproj"
+      tests="$(find backend/workers/WorkerC -name '*.csproj' -type f | grep -i test || true)"
+      if [ -n "$tests" ]; then
+        for test_project in $tests; do
+          dotnet test "$test_project" -c Release
+        done
+      else
+        dotnet build "$project" -c Release
+      fi
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: docsapp-frontend-test
+  namespace: {{ .Release.Namespace }}
+spec:
+  description: "Install frontend dependencies and run the Node test suite."
+  workspaces:
+  - name: source
+    description: Cloned monorepo
+  steps:
+  - name: test
+    image: node:22-alpine
+    workingDir: $(workspaces.source.path)
+    script: |
+      #!/bin/sh
+      set -eu
+      cd frontend
+      npm ci
+      npm test
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: docsapp-helm-release
+  namespace: {{ .Release.Namespace }}
+spec:
+  description: "Upgrade one component Helm release with the new image tag (no secrets values passed)."
+  workspaces:
+  - name: source
+    description: Cloned monorepo with devops/charts
+  params:
+  - name: namespace
+    type: string
+  - name: component
+    type: string
+    description: "Component image/deployment name (docsapp-api, docsapp-s3-gateway, ...)"
+  - name: image-tag
+    type: string
+  - name: chart-dir
+    type: string
+    description: "Path to the component chart inside the repository"
+  - name: values-file
+    type: string
+    description: "Environment values file relative to chart-dir"
+  - name: release-name
+    type: string
+    description: "Helm release name installed for this environment"
+  steps:
+  - name: release
+    image: alpine/helm:3.17.3
+    workingDir: $(workspaces.source.path)
+    script: |
+      #!/bin/sh
+      set -eu
+      work="$(mktemp -d)"
+      trap 'rm -rf "$work"' EXIT
+      export HELM_CACHE_HOME="$work/cache"
+      export HELM_CONFIG_HOME="$work/config"
+      export HELM_DATA_HOME="$work/data"
+      export KUBECONFIG="$work/kubeconfig"
+      cat > "$KUBECONFIG" <<EOF
+      apiVersion: v1
+      kind: Config
+      clusters:
+      - name: in-cluster
+        cluster:
+          server: https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT}
+          certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      contexts:
+      - name: in-cluster
+        context:
+          cluster: in-cluster
+          namespace: $(params.namespace)
+          user: in-cluster
+      current-context: in-cluster
+      users:
+      - name: in-cluster
+        user:
+          tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      EOF
+      helm upgrade --install --reuse-values --wait --timeout 5m \
+        --namespace "$(params.namespace)" \
+        --values "$(params.chart-dir)/$(params.values-file)" \
+        --set-string "images.$(params.component).tag=$(params.image-tag)" \
+        "$(params.release-name)" "$(params.chart-dir)"

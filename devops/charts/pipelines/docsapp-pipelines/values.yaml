@@ -1,0 +1,57 @@
+# Shared shape of the pipelines chart. Environment-specific trigger values are
+# in releases/preprod.yaml and releases/prod.yaml.
+
+# Environment name; selects releases/<environment>.yaml of each component chart
+# when the helm-release task upgrades its Helm release.
+environment: preprod
+
+# One pipeline per buildable component. Paths are relative to the repository
+# root (the git-clone workspace); Deployment/container name equals the component
+# image repository name (`image-registry.../<namespace>/<name>:<tag>`).
+components:
+  - name: api
+    deployment: docsapp-api
+    dockerfile: backend/api/src/main/docker/Dockerfile.compose
+    context: backend/api
+    testTask: docsapp-api-test
+  - name: s3-gateway
+    deployment: docsapp-s3-gateway
+    dockerfile: backend/s3-gateway/Dockerfile
+    context: backend/s3-gateway
+    testTask: docsapp-s3-gateway-test
+  - name: worker-c
+    deployment: docsapp-worker-c
+    dockerfile: backend/workers/WorkerC/Dockerfile
+    context: backend
+    testTask: docsapp-worker-c-test
+  - name: frontend
+    deployment: docsapp-frontend
+    dockerfile: frontend/Dockerfile
+    context: frontend
+    testTask: docsapp-frontend-test
+
+# GitHub webhook -> Tekton EventListener trigger.
+# Both preprod and prod deploy on a published GitHub release; draft edits and
+# other release actions are filtered out.
+trigger:
+  events:
+    - release
+  filter: |
+    body.action == 'published' && body.release.draft == false
+  revision: "$(body.release.tag_name)"
+
+webhook:
+  host: ""
+
+persistence:
+  storageClass: lvms-vg-hdd
+
+workspace:
+  size: 5Gi
+
+# Rendered only when secrets.enabled is true; real values live in
+# devops/secrets/docsapp-pipelines-preprod.yaml / docsapp-pipelines-prod.yaml.
+secrets:
+  enabled: false
+  types: {}
+  data: {}

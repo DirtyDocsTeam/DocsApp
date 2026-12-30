@@ -1,0 +1,20 @@
+# DocsApp prod values for the pipelines chart.
+# Prod builds and deploys only when a GitHub release is published; draft edits
+# and other release actions are filtered out.
+environment: prod
+
+trigger:
+  events:
+    - release
+  filter: |
+    body.action == 'published' && body.release.draft == false
+  revision: "$(body.release.tag_name)"
+
+webhook:
+  host: webhook.dirtydocs.rellomine.top
+
+persistence:
+  storageClass: lvms-vg-hdd
+
+workspace:
+  size: 5Gi

@@ -1,0 +1,6 @@
+{{ include "common.service" (dict
+     "name" "docsapp-db"
+     "context" .
+     "selector" (dict "app" "docsapp-db")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs PostgreSQL internal Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "postgresql" "port" 5432 "targetPort" "postgresql"))) }}

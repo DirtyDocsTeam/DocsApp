@@ -1,0 +1,6 @@
+{{ include "common.service" (dict
+     "name" "docsapp-worker-c"
+     "context" .
+     "selector" (dict "app" "docsapp-worker-c")
+     "annotations" (dict "app.openshift.io/description" "DirtyDocs WorkerC gRPC Service" "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "grpc" "port" 9090 "targetPort" "grpc"))) }}

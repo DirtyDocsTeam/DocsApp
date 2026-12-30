@@ -1,0 +1,7 @@
+{{- /* The Route for the route named `skeleton` in values.yaml. cert-manager issues
+       the certificate from the annotations common.route adds, so the host and the
+       certificate cannot drift apart. */ -}}
+{{ $r := index .Values.routes "skeleton" }}
+{{- if and $r $r.host }}
+{{ include "common.route" (dict "name" "skeleton" "route" $r "root" .) }}
+{{- end }}

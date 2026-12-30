@@ -1,0 +1,20 @@
+# PostgreSQL component chart for one DocsApp environment.
+#
+# Deployed once per environment by selecting the release choice in
+# .helm-runner.yaml (releases/preprod.yaml or releases/prod.yaml):
+#
+#   helm template docsapp-db-preprod charts/components/postgresql \
+#     -n docsapp-preprod -f charts/components/postgresql/releases/preprod.yaml
+#   ./scripts/helm-runner.sh --chart postgresql --release preprod --dry-run
+
+apiVersion: v2
+name: postgresql
+description: "PostgreSQL database for a DocsApp environment."
+type: application
+version: 0.1.0
+appVersion: "15"
+
+dependencies:
+  - name: okd-common
+    version: 0.1.0
+    repository: file://../../_shared

@@ -1,0 +1,15 @@
+# helm-runner metadata for the api component.
+summary: "DocsApp Main API Plane (Quarkus): HTTP 8080, gRPC 9000, GraphQL and auth routes"
+notes:
+  - "Apply postgresql first in the same environment: api reads docsapp-db-credentials and connects to docsapp-db:5432"
+  - "This chart owns docsapp-app-secrets (worker enrollment/dispatch tokens); worker-c reads the same Secret"
+  - "Keycloak client docsapp-api must allow /auth/login and /auth/register on the environment host"
+  - "Credentials: devops/secrets/docsapp-api-preprod.yaml / devops/secrets/docsapp-api-prod.yaml"
+  - "API production mode requires workers.tlsEnabled=true; WorkerC TLS is not implemented yet"
+releases:
+  preprod:
+    release: docsapp-api-preprod
+    namespace: docsapp-preprod
+  prod:
+    release: docsapp-api-prod
+    namespace: docsapp-prod

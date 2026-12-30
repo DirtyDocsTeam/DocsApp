@@ -1,0 +1,10 @@
+{{- /* Service, through common.service: the port name here is what the Route's
+       targetPort refers to, so the two files are edited together. */ -}}
+{{ include "common.service" (dict
+     "name" "skeleton-server"
+     "context" .
+     "selector" (dict "app" "skeleton-server")
+     "annotations" (dict
+       "app.openshift.io/description" "Skeleton internal Service"
+       "infra.rellomine.top/zone" "cluster")
+     "ports" (list (dict "name" "http" "port" 8080 "targetPort" 8080))) }}

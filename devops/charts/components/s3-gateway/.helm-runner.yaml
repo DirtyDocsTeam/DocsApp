@@ -1,0 +1,12 @@
+# helm-runner metadata for the s3-gateway component.
+summary: "DocsApp S3 Gateway Plane (Go): storage Route and internal SeaweedFS/API endpoints"
+notes:
+  - "SeaweedFS is cluster-wide (namespace seaweedfs, managed in openshift); this chart only points at it"
+  - "Apply api before this component in the same environment so MAIN_API_URL resolves"
+releases:
+  preprod:
+    release: docsapp-s3-gateway-preprod
+    namespace: docsapp-preprod
+  prod:
+    release: docsapp-s3-gateway-prod
+    namespace: docsapp-prod

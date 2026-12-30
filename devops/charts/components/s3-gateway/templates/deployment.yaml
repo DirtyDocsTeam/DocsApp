@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-s3-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-s3-gateway
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs S3 Gateway Plane (Go)"
+    app.openshift.io/vcs-uri: "https://github.com/DirtyDocsTeam/DocsApp"
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: docsapp-s3-gateway
+  template:
+    metadata:
+      labels:
+        app: docsapp-s3-gateway
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-s3-gateway
+        image: {{ include "common.image" (index .Values.images "docsapp-s3-gateway") }}
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: SEAWEEDFS_MASTER
+          value: {{ .Values.s3.master | quote }}
+        - name: SEAWEED_S3_ENDPOINT
+          value: {{ .Values.s3.endpoint | quote }}
+        - name: MAIN_API_URL
+          value: {{ .Values.mainApiUrl | quote }}
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-s3-gateway") | nindent 10 }}

@@ -1,0 +1,11 @@
+{{- /* The chart's own namespace, gated on namespace.create so that
+       `helm template | oc apply` reproduces the chart without --create-namespace. */ -}}
+{{- if .Values.namespace.create }}
+{{ include "common.namespace" (dict
+     "name" .Release.Namespace
+     "labels" (dict "app.kubernetes.io/part-of" "skeleton")
+     "annotations" (dict
+       "openshift.io/display-name" "Skeleton"
+       "openshift.io/description" "Scaffold namespace copied by helm-runner.sh new"
+       "infra.rellomine.top/domain" "projects")) }}
+{{- end }}

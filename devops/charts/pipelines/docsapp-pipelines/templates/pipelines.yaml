@@ -1,0 +1,109 @@
+# One Pipeline per buildable component:
+#   fetch-repository -> test -> build (Dockerfile via buildah) -> helm-release (upgrade component chart)
+#
+# Each Pipeline is independent and gets its own PipelineRun from the
+# TriggerTemplate below. PostgreSQL is a stock-image chart and has no build
+# pipeline.
+{{- range $component := .Values.components }}
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: docsapp-{{ $component.name }}-build-test-deploy
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: DirtyDocs
+    docsapp.rellomine.top/component: {{ $component.name }}
+spec:
+  description: "DocsApp {{ $component.name }}: test, build Dockerfile image, apply new deployment tag."
+  workspaces:
+  - name: source
+  params:
+  - name: git-url
+    type: string
+  - name: git-revision
+    type: string
+  - name: image-tag
+    type: string
+  - name: namespace
+    type: string
+  tasks:
+  - name: fetch-repository
+    taskRef:
+      resolver: cluster
+      params:
+      - name: kind
+        value: task
+      - name: name
+        value: git-clone
+      - name: namespace
+        value: openshift-pipelines
+    workspaces:
+    - name: output
+      workspace: source
+    params:
+    - name: URL
+      value: $(params.git-url)
+    - name: REVISION
+      value: $(params.git-revision)
+    - name: DEPTH
+      value: "0"
+    - name: SUBMODULES
+      value: "false"
+
+  - name: test
+    runAfter:
+    - fetch-repository
+    taskRef:
+      name: {{ $component.testTask }}
+    workspaces:
+    - name: source
+      workspace: source
+
+  - name: build
+    runAfter:
+    - test
+    taskRef:
+      resolver: cluster
+      params:
+      - name: kind
+        value: task
+      - name: name
+        value: buildah
+      - name: namespace
+        value: openshift-pipelines
+    workspaces:
+    - name: source
+      workspace: source
+    params:
+    - name: IMAGE
+      value: image-registry.openshift-image-registry.svc:5000/$(params.namespace)/{{ $component.deployment }}:$(params.image-tag)
+    - name: DOCKERFILE
+      value: {{ $component.dockerfile }}
+    - name: CONTEXT
+      value: {{ $component.context }}
+    - name: TLS_VERIFY
+      value: "false"
+
+  - name: helm-release
+    runAfter:
+    - build
+    taskRef:
+      name: docsapp-helm-release
+    workspaces:
+    - name: source
+      workspace: source
+    params:
+    - name: namespace
+      value: $(params.namespace)
+    - name: component
+      value: {{ $component.deployment }}
+    - name: image-tag
+      value: $(params.image-tag)
+    - name: chart-dir
+      value: devops/charts/components/{{ $component.name }}
+    - name: values-file
+      value: releases/{{ $.Values.environment }}.yaml
+    - name: release-name
+      value: docsapp-{{ $component.name }}-{{ $.Values.environment }}
+{{- end }}

@@ -1,0 +1,21 @@
+# DocsApp prod values for the worker-c component.
+images:
+  docsapp-worker-c:
+    repository: image-registry.openshift-image-registry.svc:5000/docsapp-prod/docsapp-worker-c
+    tag: latest
+    digest: ""
+
+replicas: 1
+
+workers:
+  capacity: 1
+  apiAddress: "http://docsapp-api:9000"
+  host: "docsapp-worker-c"
+
+resources:
+  docsapp-worker-c:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi

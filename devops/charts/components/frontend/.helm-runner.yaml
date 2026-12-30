@@ -1,0 +1,12 @@
+# helm-runner metadata for the frontend component.
+summary: "DocsApp Next.js frontend: Service 80 -> container 3000 and public UI Route"
+notes:
+  - "Apply api before this component in the same environment: the UI Route is default and /graphql + /auth are separate Routes from api"
+  - "Frontend image must be built with NEXT_PUBLIC_DOCS_API=1 (the Dockerfile defaults to it)"
+releases:
+  preprod:
+    release: docsapp-frontend-preprod
+    namespace: docsapp-preprod
+  prod:
+    release: docsapp-frontend-prod
+    namespace: docsapp-prod

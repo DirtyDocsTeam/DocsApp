@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docsapp-worker-c
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: docsapp-worker-c
+    app.kubernetes.io/part-of: DirtyDocs
+  annotations:
+    app.openshift.io/description: "DirtyDocs WorkerC conversion worker"
+    app.openshift.io/vcs-uri: "https://github.com/DirtyDocsTeam/DocsApp"
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: docsapp-worker-c
+  template:
+    metadata:
+      labels:
+        app: docsapp-worker-c
+        app.kubernetes.io/part-of: DirtyDocs
+    spec:
+      containers:
+      - name: docsapp-worker-c
+        image: {{ include "common.image" (index .Values.images "docsapp-worker-c") }}
+        ports:
+        - containerPort: 9090
+          name: grpc
+        env:
+        - name: Worker__ApiAddress
+          value: {{ .Values.workers.apiAddress | quote }}
+        - name: Worker__Host
+          value: {{ .Values.workers.host | quote }}
+        - name: Worker__Port
+          value: "9090"
+        - name: Worker__Capacity
+          value: {{ .Values.workers.capacity | toString | quote }}
+        - name: Worker__EnrollmentToken
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-app-secrets
+              key: DOCSAPP_WORKERS_ENROLLMENT_TOKEN
+        - name: Worker__DispatchToken
+          valueFrom:
+            secretKeyRef:
+              name: docsapp-app-secrets
+              key: DOCSAPP_WORKERS_DISPATCH_TOKEN
+        readinessProbe:
+          tcpSocket:
+            port: grpc
+        resources:
+          {{- toYaml (index .Values.resources "docsapp-worker-c") | nindent 10 }}
